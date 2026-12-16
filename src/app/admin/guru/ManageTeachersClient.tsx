@@ -52,6 +52,9 @@ export default function ManageTeachersClient({
   const [teachers, setTeachers] = useState<Teacher[]>(initialTeachers);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSchoolFilter, setSelectedSchoolFilter] = useState('');
+  const [selectedEmailStatusFilter, setSelectedEmailStatusFilter] = useState<
+    'all' | 'verified' | 'unverified'
+  >('all');
 
   // Modal states
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -82,29 +85,42 @@ export default function ManageTeachersClient({
 
   const [loading, setLoading] = useState(false);
 
-  // Search & School Filter
-  const filteredTeachers = teachers.filter((t) => {
-    const query = searchQuery.toLowerCase();
-    const teacherClasses =
-      Array.isArray(t.classes) && t.classes.length > 0
-        ? t.classes
-        : t.className
-          ? [t.className]
-          : [];
-    const matchesClass = teacherClasses.some((c) =>
-      c.toLowerCase().includes(query),
-    );
-    const matchesSearch =
-      t.name.toLowerCase().includes(query) ||
-      t.email.toLowerCase().includes(query) ||
-      (t.schoolName || '').toLowerCase().includes(query) ||
-      matchesClass;
+  // Search, School & Email Status Filter (default urut dari Terakhir Login terbaru)
+  const filteredTeachers = teachers
+    .filter((t) => {
+      const query = searchQuery.toLowerCase();
+      const teacherClasses =
+        Array.isArray(t.classes) && t.classes.length > 0
+          ? t.classes
+          : t.className
+            ? [t.className]
+            : [];
+      const matchesClass = teacherClasses.some((c) =>
+        c.toLowerCase().includes(query),
+      );
+      const matchesSearch =
+        t.name.toLowerCase().includes(query) ||
+        t.email.toLowerCase().includes(query) ||
+        (t.schoolName || '').toLowerCase().includes(query) ||
+        matchesClass;
 
-    const matchesSchool =
-      !selectedSchoolFilter || t.schoolName === selectedSchoolFilter;
+      const matchesSchool =
+        !selectedSchoolFilter || t.schoolName === selectedSchoolFilter;
 
-    return matchesSearch && matchesSchool;
-  });
+      const matchesEmailStatus =
+        selectedEmailStatusFilter === 'all' ||
+        (selectedEmailStatusFilter === 'verified'
+          ? Boolean(t.isEmailVerified)
+          : !t.isEmailVerified);
+
+      return matchesSearch && matchesSchool && matchesEmailStatus;
+    })
+    .sort((a, b) => {
+      const timeA = a.lastLoginAt ? new Date(a.lastLoginAt).getTime() : 0;
+      const timeB = b.lastLoginAt ? new Date(b.lastLoginAt).getTime() : 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return a.name.localeCompare(b.name, 'id-ID');
+    });
 
   const formatLastLogin = (dateStr?: string | null) => {
     if (!dateStr) return null;
@@ -315,7 +331,7 @@ export default function ManageTeachersClient({
           </div>
 
           {/* School Dropdown Filter */}
-          <div className='relative w-full sm:w-64'>
+          <div className='relative w-full sm:w-56'>
             <select
               value={selectedSchoolFilter}
               onChange={(e) => setSelectedSchoolFilter(e.target.value)}
@@ -333,6 +349,29 @@ export default function ManageTeachersClient({
                   {s.name}
                 </option>
               ))}
+            </select>
+          </div>
+
+          {/* Email Status Dropdown Filter */}
+          <div className='relative w-full sm:w-52'>
+            <select
+              value={selectedEmailStatusFilter}
+              onChange={(e) =>
+                setSelectedEmailStatusFilter(
+                  e.target.value as 'all' | 'verified' | 'unverified',
+                )
+              }
+              className='w-full px-3 py-2.5 bg-slate-50 border border-slate-200 text-slate-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none rounded-xl text-sm transition-all duration-200 cursor-pointer font-medium'
+            >
+              <option value='all' className='bg-white text-slate-700'>
+                Semua Status Email
+              </option>
+              <option value='verified' className='bg-white text-slate-700'>
+                Terverifikasi
+              </option>
+              <option value='unverified' className='bg-white text-slate-700'>
+                Belum Verifikasi
+              </option>
             </select>
           </div>
         </div>

@@ -7,6 +7,7 @@ import Attendance from '@/models/Attendance';
 import Grade from '@/models/Grade';
 import Journal from '@/models/Journal';
 import JournalHeader from '@/models/JournalHeader';
+import Feedback from '@/models/Feedback';
 import AdminUser from '@/models/AdminUser';
 import School from '@/models/School';
 import { cookies } from 'next/headers';
@@ -74,28 +75,18 @@ export async function getAdminStats() {
     const schoolCount = await School.countDocuments();
 
     // 4. Fetch data agregat secara paralel untuk seluruh guru
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-
     const [
       allStudents,
       allJournals,
       allAttendances,
       allGrades,
-      recentJournalDocs,
-      activeTeachers,
+      allFeedbacks,
     ] = await Promise.all([
-      Student.find({ teacherId: { $in: validTeacherIdStrs } }, { _id: 1, teacherId: 1, className: 1 }).lean(),
-      Journal.find({ teacherId: { $in: validTeacherIdStrs } }, { _id: 1, teacherId: 1, className: 1, createdAt: 1, subject: 1, material: 1, date: 1 }).lean(),
-      Attendance.find({ teacherId: { $in: validTeacherIdStrs } }, { _id: 1, teacherId: 1, studentId: 1, status: 1, createdAt: 1 }).lean(),
-      Grade.find({ teacherId: { $in: validTeacherIdStrs } }, { _id: 1, teacherId: 1, studentId: 1, createdAt: 1 }).lean(),
-      Journal.find({ teacherId: { $in: validTeacherIdStrs } })
-        .sort({ createdAt: -1 })
-        .limit(6)
-        .lean(),
-      Teacher.find({
-        _id: { $in: validTeacherIdStrs },
-        lastActiveAt: { $gte: fiveMinutesAgo },
-      }).sort({ name: 1 }).lean(),
+      Student.find({ teacherId: { $in: validTeacherIdStrs } }, { _id: 1, teacherId: 1, className: 1, name: 1, createdAt: 1 }).lean(),
+      Journal.find({ teacherId: { $in: validTeacherIdStrs } }, { _id: 1, teacherId: 1, className: 1, createdAt: 1, updatedAt: 1, subject: 1, material: 1, date: 1 }).lean(),
+      Attendance.find({ teacherId: { $in: validTeacherIdStrs } }, { _id: 1, teacherId: 1, studentId: 1, status: 1, date: 1, createdAt: 1 }).lean(),
+      Grade.find({ teacherId: { $in: validTeacherIdStrs } }, { _id: 1, teacherId: 1, studentId: 1, subject: 1, category: 1, score: 1, date: 1, createdAt: 1 }).lean(),
+      Feedback.find({ teacherId: { $in: validTeacherIdStrs } }, { _id: 1, teacherId: 1, className: 1, category: 1, subject: 1, createdAt: 1 }).lean(),
     ]);
 
     const studentCount = allStudents.length;
@@ -128,19 +119,317 @@ export async function getAdminStats() {
       alfaPct: totalAttendanceRecords > 0 ? Math.round((totalAlfa / totalAttendanceRecords) * 100) : 0,
     };
 
-    // Entri Jurnal Pembelajaran KBM Terkini
-    const recentJournals = recentJournalDocs.flatMap((j) => {
+    // Indeks global siswa untuk resolusi kelas & nama siswa pada aktivitas
+    const studentInfoMap = new Map<string, { name: string; className: string }>();
+    allStudents.forEach((s) => {
+      studentInfoMap.set(s._id.toString(), {
+        name: s.name || 'Siswa',
+        className: s.className || '-',
+      });
+    });
+
+    const getDayKey = (d: Date) =>
+      `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+
+    const toValidDate = (value?: Date | string | null): Date | null => {
+      if (!value) return null;
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+
+    type RecentActivityItem = {
+      id: string;
+      type: 'jurnal' | 'presensi' | 'nilai' | 'siswa' | 'feedback' | 'login';
+      teacherName: string;
+      schoolName: string;
+      className: string;
+      title: string;
+      description: string;
+      date: string;
+    };
+
+    const recentActivitiesList: RecentActivityItem[] = [];
+
+    // 1. Aktivitas Jurnal KBM
+    allJournals.forEach((j) => {
       const t = teacherMap.get(j.teacherId);
-      if (!t) return [];
-      return [{
-        id: j._id.toString(),
+      if (!t) return;
+      const ts = toValidDate(j.createdAt) || toValidDate(j.date);
+      if (!ts) return;
+      recentActivitiesList.push({
+        id: `jurnal-${j._id.toString()}`,
+        type: 'jurnal',
         teacherName: t.name || 'Wali Kelas',
         schoolName: t.schoolName || '-',
         className: j.className || t.className || '-',
-        subject: j.subject || 'Umum',
-        material: j.material || '-',
-        date: j.date ? new Date(j.date).toISOString() : new Date(j.createdAt).toISOString(),
-      }];
+        title: j.subject || 'Jurnal KBM',
+        description: j.material || '-',
+        date: ts.toISOString(),
+      });
+    });
+
+    // 2. Aktivitas Presensi Siswa (dikelompokkan per guru, kelas, dan tanggal)
+    const attendanceGroups = new Map<
+      string,
+      {
+        teacherId: string;
+        className: string;
+        latestAt: Date;
+        total: number;
+        hadir: number;
+        sakit: number;
+        izin: number;
+        alfa: number;
+      }
+    >();
+
+    allAttendances.forEach((att) => {
+      const t = teacherMap.get(att.teacherId);
+      if (!t) return;
+      const ts = toValidDate(att.createdAt) || toValidDate(att.date);
+      if (!ts) return;
+      const sInfo = att.studentId ? studentInfoMap.get(att.studentId.toString()) : undefined;
+      const cls = sInfo?.className || t.className || '-';
+      const dayKey = getDayKey(toValidDate(att.date) || ts);
+      const groupKey = `${att.teacherId}|${cls}|${dayKey}`;
+
+      const curr = attendanceGroups.get(groupKey) || {
+        teacherId: att.teacherId,
+        className: cls,
+        latestAt: ts,
+        total: 0,
+        hadir: 0,
+        sakit: 0,
+        izin: 0,
+        alfa: 0,
+      };
+      if (ts.getTime() > curr.latestAt.getTime()) curr.latestAt = ts;
+      curr.total += 1;
+      if (att.status === 'Hadir') curr.hadir += 1;
+      else if (att.status === 'Sakit') curr.sakit += 1;
+      else if (att.status === 'Izin') curr.izin += 1;
+      else if (att.status === 'Alfa') curr.alfa += 1;
+      attendanceGroups.set(groupKey, curr);
+    });
+
+    attendanceGroups.forEach((group, key) => {
+      const t = teacherMap.get(group.teacherId);
+      if (!t) return;
+      const parts: string[] = [];
+      if (group.hadir > 0) parts.push(`${group.hadir} Hadir`);
+      if (group.sakit > 0) parts.push(`${group.sakit} Sakit`);
+      if (group.izin > 0) parts.push(`${group.izin} Izin`);
+      if (group.alfa > 0) parts.push(`${group.alfa} Alfa`);
+      recentActivitiesList.push({
+        id: `presensi-${key}`,
+        type: 'presensi',
+        teacherName: t.name || 'Wali Kelas',
+        schoolName: t.schoolName || '-',
+        className: group.className,
+        title: `Presensi ${group.total} Siswa`,
+        description: parts.length > 0 ? parts.join(', ') : 'Rekap kehadiran siswa',
+        date: group.latestAt.toISOString(),
+      });
+    });
+
+    // 3. Aktivitas Input Nilai (dikelompokkan per guru, kelas, mapel, kategori, dan hari input)
+    const gradeGroups = new Map<
+      string,
+      {
+        teacherId: string;
+        className: string;
+        subject: string;
+        category: string;
+        latestAt: Date;
+        count: number;
+        scoreSum: number;
+        sampleStudentName: string;
+        sampleScore: number;
+      }
+    >();
+
+    allGrades.forEach((g) => {
+      const t = teacherMap.get(g.teacherId);
+      if (!t) return;
+      const ts = toValidDate(g.createdAt) || toValidDate(g.date);
+      if (!ts) return;
+      const sInfo = g.studentId ? studentInfoMap.get(g.studentId.toString()) : undefined;
+      const cls = sInfo?.className || t.className || '-';
+      const subject = g.subject || 'Mata Pelajaran';
+      const category = g.category || 'Nilai';
+      const dayKey = getDayKey(ts);
+      const groupKey = `${g.teacherId}|${cls}|${subject}|${category}|${dayKey}`;
+
+      const curr = gradeGroups.get(groupKey);
+      if (!curr) {
+        gradeGroups.set(groupKey, {
+          teacherId: g.teacherId,
+          className: cls,
+          subject,
+          category,
+          latestAt: ts,
+          count: 1,
+          scoreSum: Number(g.score) || 0,
+          sampleStudentName: sInfo?.name || 'Siswa',
+          sampleScore: Number(g.score) || 0,
+        });
+      } else {
+        if (ts.getTime() > curr.latestAt.getTime()) {
+          curr.latestAt = ts;
+          curr.sampleStudentName = sInfo?.name || curr.sampleStudentName;
+          curr.sampleScore = Number(g.score) || 0;
+        }
+        curr.count += 1;
+        curr.scoreSum += Number(g.score) || 0;
+      }
+    });
+
+    gradeGroups.forEach((group, key) => {
+      const t = teacherMap.get(group.teacherId);
+      if (!t) return;
+      const avgScore = Math.round(group.scoreSum / group.count);
+      recentActivitiesList.push({
+        id: `nilai-${key}`,
+        type: 'nilai',
+        teacherName: t.name || 'Wali Kelas',
+        schoolName: t.schoolName || '-',
+        className: group.className,
+        title: `${group.subject} (${group.category})`,
+        description:
+          group.count === 1
+            ? `${group.sampleStudentName} — Nilai ${group.sampleScore}`
+            : `Input nilai ${group.count} siswa (rata-rata ${avgScore})`,
+        date: group.latestAt.toISOString(),
+      });
+    });
+
+    // 4. Aktivitas Penambahan Data Siswa (dikelompokkan per guru, kelas, dan hari)
+    const studentGroups = new Map<
+      string,
+      {
+        teacherId: string;
+        className: string;
+        latestAt: Date;
+        count: number;
+        latestStudentName: string;
+      }
+    >();
+
+    allStudents.forEach((s) => {
+      const t = teacherMap.get(s.teacherId);
+      if (!t) return;
+      const ts = toValidDate(s.createdAt);
+      if (!ts) return;
+      const cls = s.className || t.className || '-';
+      const dayKey = getDayKey(ts);
+      const groupKey = `${s.teacherId}|${cls}|${dayKey}`;
+
+      const curr = studentGroups.get(groupKey);
+      if (!curr) {
+        studentGroups.set(groupKey, {
+          teacherId: s.teacherId,
+          className: cls,
+          latestAt: ts,
+          count: 1,
+          latestStudentName: s.name || 'Siswa',
+        });
+      } else {
+        if (ts.getTime() > curr.latestAt.getTime()) {
+          curr.latestAt = ts;
+          curr.latestStudentName = s.name || curr.latestStudentName;
+        }
+        curr.count += 1;
+      }
+    });
+
+    studentGroups.forEach((group, key) => {
+      const t = teacherMap.get(group.teacherId);
+      if (!t) return;
+      recentActivitiesList.push({
+        id: `siswa-${key}`,
+        type: 'siswa',
+        teacherName: t.name || 'Wali Kelas',
+        schoolName: t.schoolName || '-',
+        className: group.className,
+        title: 'Data Siswa',
+        description:
+          group.count === 1
+            ? `Menambahkan siswa ${group.latestStudentName}`
+            : `Menambahkan ${group.count} siswa baru (${group.latestStudentName} dkk.)`,
+        date: group.latestAt.toISOString(),
+      });
+    });
+
+    // 5. Aktivitas Feedback / Masukan Guru
+    allFeedbacks.forEach((fb) => {
+      const t = teacherMap.get(fb.teacherId);
+      if (!t) return;
+      const ts = toValidDate(fb.createdAt);
+      if (!ts) return;
+      recentActivitiesList.push({
+        id: `feedback-${fb._id.toString()}`,
+        type: 'feedback',
+        teacherName: t.name || 'Wali Kelas',
+        schoolName: t.schoolName || '-',
+        className: fb.className || t.className || '-',
+        title: `Feedback (${fb.category || 'Masukan'})`,
+        description: fb.subject || '-',
+        date: ts.toISOString(),
+      });
+    });
+
+    // 6. Aktivitas Login Terakhir Guru
+    teachers.forEach((t) => {
+      const loginDate = toValidDate(t.lastLoginAt);
+      if (!loginDate) return;
+      const teacherClasses = Array.isArray(t.classes) && t.classes.length > 0
+        ? t.classes.filter(Boolean)
+        : (t.className ? [t.className] : []);
+      recentActivitiesList.push({
+        id: `login-${t._id.toString()}`,
+        type: 'login',
+        teacherName: t.name || 'Wali Kelas',
+        schoolName: t.schoolName || '-',
+        className: t.className || teacherClasses[0] || '-',
+        title: 'Login Sistem',
+        description: `Masuk ke akun Smart Class${t.schoolName ? ` — ${t.schoolName}` : ''}`,
+        date: loginDate.toISOString(),
+      });
+    });
+
+    const recentActivities = recentActivitiesList
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 20);
+
+    // Entri Jurnal Pembelajaran KBM Terkini (backward-compatible)
+    const recentJournals = allJournals
+      .slice()
+      .sort((a, b) => {
+        const ta = (toValidDate(a.createdAt) || toValidDate(a.date))?.getTime() || 0;
+        const tb = (toValidDate(b.createdAt) || toValidDate(b.date))?.getTime() || 0;
+        return tb - ta;
+      })
+      .slice(0, 6)
+      .flatMap((j) => {
+        const t = teacherMap.get(j.teacherId);
+        if (!t) return [];
+        return [{
+          id: j._id.toString(),
+          teacherName: t.name || 'Wali Kelas',
+          schoolName: t.schoolName || '-',
+          className: j.className || t.className || '-',
+          subject: j.subject || 'Umum',
+          material: j.material || '-',
+          date: j.createdAt ? new Date(j.createdAt).toISOString() : new Date(j.date).toISOString(),
+        }];
+      });
+
+    const teacherFeedbacksMap = new Map<string, typeof allFeedbacks>();
+    allFeedbacks.forEach((f) => {
+      const tId = f.teacherId;
+      const list = teacherFeedbacksMap.get(tId) || [];
+      list.push(f);
+      teacherFeedbacksMap.set(tId, list);
     });
 
     // Pengelompokan Data Per Guru (In-Memory Indexing)
@@ -262,12 +551,45 @@ export async function getAdminStats() {
       }));
 
       let resolvedLastLogin = t.lastLoginAt ? new Date(t.lastLoginAt).toISOString() : null;
-      if (!resolvedLastLogin && t.lastActiveAt && t.createdAt) {
-        const diff = Math.abs(new Date(t.lastActiveAt).getTime() - new Date(t.createdAt).getTime());
-        if (diff > 60 * 1000) {
-          resolvedLastLogin = new Date(t.lastActiveAt).toISOString();
+      let resolvedLastActive: Date | null = null;
+      if (t.lastActiveAt) {
+        const activeDate = toValidDate(t.lastActiveAt);
+        const createdDate = toValidDate(t.createdAt);
+        if (activeDate) {
+          const isDistinctFromCreation =
+            Boolean(t.lastLoginAt) ||
+            !createdDate ||
+            Math.abs(activeDate.getTime() - createdDate.getTime()) > 60 * 1000;
+          if (isDistinctFromCreation) {
+            resolvedLastActive = activeDate;
+            if (!resolvedLastLogin) {
+              resolvedLastLogin = activeDate.toISOString();
+            }
+          }
         }
       }
+
+      // Hitung timestamp aktivitas terakhir guru dari seluruh sumber aktivitas
+      let latestActivityMs = 0;
+      const considerTimestamp = (value?: Date | string | null) => {
+        const d = toValidDate(value);
+        if (d && d.getTime() > latestActivityMs) {
+          latestActivityMs = d.getTime();
+        }
+      };
+
+      considerTimestamp(resolvedLastLogin);
+      considerTimestamp(resolvedLastActive);
+      tJournals.forEach((j) => {
+        considerTimestamp(j.updatedAt);
+        considerTimestamp(j.createdAt);
+      });
+      tAttendances.forEach((a) => considerTimestamp(a.createdAt));
+      tGrades.forEach((g) => considerTimestamp(g.createdAt));
+      tStudents.forEach((s) => considerTimestamp(s.createdAt));
+      (teacherFeedbacksMap.get(teacherIdStr) || []).forEach((f) => considerTimestamp(f.createdAt));
+
+      const lastActivityAt = latestActivityMs > 0 ? new Date(latestActivityMs).toISOString() : null;
 
       return {
         id: teacherIdStr,
@@ -286,8 +608,14 @@ export async function getAdminStats() {
         attendanceRate,
         totalAttendance,
         lastLoginAt: resolvedLastLogin,
+        lastActivityAt,
         createdAt: t.createdAt ? new Date(t.createdAt).toISOString() : new Date().toISOString(),
       };
+    }).sort((a, b) => {
+      const timeA = a.lastActivityAt ? new Date(a.lastActivityAt).getTime() : 0;
+      const timeB = b.lastActivityAt ? new Date(b.lastActivityAt).getTime() : 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return a.name.localeCompare(b.name, 'id-ID');
     });
 
     // Hitung rata-rata tingkat kehadiran seluruh kelas
@@ -296,64 +624,124 @@ export async function getAdminStats() {
       ? Math.round(teachersWithAttendance.reduce((acc, curr) => acc + curr.attendanceRate, 0) / teachersWithAttendance.length)
       : 0;
 
-    // Pengguna online
-    const onlineUsers = activeTeachers.map((u) => {
-      return {
-        id: u._id.toString(),
-        name: u.name,
-        email: u.email,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        role: (u as any).role || 'Wali Kelas',
-        lastActiveAt: u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : new Date().toISOString(),
-      };
-    });
-
-    // Tren Aktivitas Wali Kelas (7 hari terakhir) - Fast In-Memory Bucketing
-    const activityTrend = [];
+    // Pre-bucket aktivitas harian (O(N)) untuk rentang 7 hari, minggu ini (Sen-Min), dan 30 hari
     const now = new Date();
     const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const toLocalDayKey = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(now.getDate() - i);
-
-      const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
-      const endOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
-
-      let jCount = 0;
-      for (const j of allJournals) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const t = new Date((j as any).createdAt || (j as any).date).getTime();
-        if (t >= startOfDay && t <= endOfDay) jCount++;
-      }
-
-      let aCount = 0;
-      for (const a of allAttendances) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const t = new Date((a as any).createdAt).getTime();
-        if (t >= startOfDay && t <= endOfDay) aCount++;
-      }
-
-      let gCount = 0;
-      for (const g of allGrades) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const t = new Date((g as any).createdAt).getTime();
-        if (t >= startOfDay && t <= endOfDay) gCount++;
-      }
-
-      const dayLabel = dayNames[d.getDay()];
-      const dateStr = `${d.getDate()}/${d.getMonth() + 1}`;
-
-      activityTrend.push({
-        date: dateStr,
-        day: dayLabel,
-        fullLabel: `${dayLabel}, ${dateStr}`,
-        jurnal: jCount,
-        presensi: aCount,
-        nilai: gCount,
-        total: jCount + aCount + gCount,
-      });
+    const journalCountByDay = new Map<string, number>();
+    for (const j of allJournals) {
+      const ts = toValidDate(j.createdAt) || toValidDate(j.date);
+      if (!ts) continue;
+      const key = toLocalDayKey(ts);
+      journalCountByDay.set(key, (journalCountByDay.get(key) || 0) + 1);
     }
+
+    const attendanceCountByDay = new Map<string, number>();
+    for (const a of allAttendances) {
+      const ts = toValidDate(a.createdAt) || toValidDate(a.date);
+      if (!ts) continue;
+      const key = toLocalDayKey(ts);
+      attendanceCountByDay.set(key, (attendanceCountByDay.get(key) || 0) + 1);
+    }
+
+    const gradeCountByDay = new Map<string, number>();
+    for (const g of allGrades) {
+      const ts = toValidDate(g.createdAt) || toValidDate(g.date);
+      if (!ts) continue;
+      const key = toLocalDayKey(ts);
+      gradeCountByDay.set(key, (gradeCountByDay.get(key) || 0) + 1);
+    }
+
+    const studentCountByDay = new Map<string, number>();
+    for (const s of allStudents) {
+      const ts = toValidDate(s.createdAt);
+      if (!ts) continue;
+      const key = toLocalDayKey(ts);
+      studentCountByDay.set(key, (studentCountByDay.get(key) || 0) + 1);
+    }
+
+    const loginCountByDay = new Map<string, number>();
+    for (const tsStat of teacherStats) {
+      const ts = toValidDate(tsStat.lastLoginAt);
+      if (!ts) continue;
+      const key = toLocalDayKey(ts);
+      loginCountByDay.set(key, (loginCountByDay.get(key) || 0) + 1);
+    }
+
+    const buildDateList = (range: '7d' | 'week' | '30d'): Date[] => {
+      const dates: Date[] = [];
+      if (range === 'week') {
+        const dayOfWeek = now.getDay(); // 0 = Min, 1 = Sen, ..., 6 = Sab
+        const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+        for (let i = 0; i < 7; i++) {
+          dates.push(
+            new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday + i)
+          );
+        }
+      } else {
+        const count = range === '30d' ? 30 : 7;
+        for (let i = count - 1; i >= 0; i--) {
+          dates.push(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
+        }
+      }
+      return dates;
+    };
+
+    const buildActivitySeries = (range: '7d' | 'week' | '30d') =>
+      buildDateList(range).map((d) => {
+        const key = toLocalDayKey(d);
+        const dayLabel = dayNames[d.getDay()];
+        const dateStr = `${d.getDate()}/${d.getMonth() + 1}`;
+        const jCount = journalCountByDay.get(key) || 0;
+        const aCount = attendanceCountByDay.get(key) || 0;
+        const gCount = gradeCountByDay.get(key) || 0;
+
+        return {
+          date: dateStr,
+          day: dayLabel,
+          fullLabel: `${dayLabel}, ${dateStr}`,
+          jurnal: jCount,
+          presensi: aCount,
+          nilai: gCount,
+          total: jCount + aCount + gCount,
+        };
+      });
+
+    const buildUsageSeries = (range: '7d' | 'week' | '30d') =>
+      buildDateList(range).map((d) => {
+        const key = toLocalDayKey(d);
+        const dayLabel = dayNames[d.getDay()];
+        const dateStr = `${d.getDate()}/${d.getMonth() + 1}`;
+        const lCount = loginCountByDay.get(key) || 0;
+        const aCount = attendanceCountByDay.get(key) || 0;
+        const sCount = studentCountByDay.get(key) || 0;
+
+        return {
+          date: dateStr,
+          day: dayLabel,
+          fullLabel: `${dayLabel}, ${dateStr}`,
+          login: lCount,
+          presensi: aCount,
+          siswa: sCount,
+          total: lCount + aCount + sCount,
+        };
+      });
+
+    const activityTrendByRange = {
+      '7d': buildActivitySeries('7d'),
+      week: buildActivitySeries('week'),
+      '30d': buildActivitySeries('30d'),
+    };
+
+    const usageTrendByRange = {
+      '7d': buildUsageSeries('7d'),
+      week: buildUsageSeries('week'),
+      '30d': buildUsageSeries('30d'),
+    };
+
+    const activityTrend = activityTrendByRange['7d'];
 
     return {
       teacherCount,
@@ -364,9 +752,11 @@ export async function getAdminStats() {
       overallAttendanceRate,
       attendanceBreakdown,
       recentJournals,
+      recentActivities,
       teacherStats,
-      onlineUsers,
       activityTrend,
+      activityTrendByRange,
+      usageTrendByRange,
     };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
@@ -418,6 +808,11 @@ export async function getTeachers() {
         lastLoginAt: resolvedLastLogin,
         createdAt: t.createdAt ? new Date(t.createdAt).toISOString() : new Date().toISOString(),
       };
+    }).sort((a, b) => {
+      const timeA = a.lastLoginAt ? new Date(a.lastLoginAt).getTime() : 0;
+      const timeB = b.lastLoginAt ? new Date(b.lastLoginAt).getTime() : 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return a.name.localeCompare(b.name, 'id-ID');
     });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {

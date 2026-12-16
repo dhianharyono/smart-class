@@ -13,7 +13,6 @@ import {
   Users,
   ArrowRight,
   BookOpen,
-  CheckCircle2,
   FileText,
   Search,
   Clock,
@@ -25,6 +24,8 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -40,6 +41,8 @@ import {
 } from '@/components/ui/card';
 import Link from 'next/link';
 
+export type TrendRange = '7d' | 'week' | '30d';
+
 export interface ActivityTrendItem {
   date: string;
   day: string;
@@ -47,6 +50,16 @@ export interface ActivityTrendItem {
   jurnal: number;
   presensi: number;
   nilai: number;
+  total: number;
+}
+
+export interface UsageTrendItem {
+  date: string;
+  day: string;
+  fullLabel: string;
+  login: number;
+  presensi: number;
+  siswa: number;
   total: number;
 }
 
@@ -88,15 +101,8 @@ interface TeacherStat {
   attendanceRate?: number;
   totalAttendance?: number;
   lastLoginAt?: string | null;
+  lastActivityAt?: string | null;
   createdAt: string;
-}
-
-interface OnlineUser {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  lastActiveAt: string;
 }
 
 interface SchoolStat {
@@ -129,6 +135,19 @@ interface RecentJournal {
   date: string;
 }
 
+type ActivityType = 'jurnal' | 'presensi' | 'nilai' | 'siswa' | 'feedback' | 'login';
+
+interface RecentActivity {
+  id: string;
+  type: ActivityType;
+  teacherName: string;
+  schoolName: string;
+  className: string;
+  title: string;
+  description: string;
+  date: string;
+}
+
 interface AdminDashboardClientProps {
   stats: {
     teacherCount: number;
@@ -139,9 +158,11 @@ interface AdminDashboardClientProps {
     overallAttendanceRate?: number;
     attendanceBreakdown?: AttendanceBreakdown;
     recentJournals?: RecentJournal[];
+    recentActivities?: RecentActivity[];
     teacherStats: TeacherStat[];
-    onlineUsers?: OnlineUser[];
     activityTrend?: ActivityTrendItem[];
+    activityTrendByRange?: Record<TrendRange, ActivityTrendItem[]>;
+    usageTrendByRange?: Record<TrendRange, UsageTrendItem[]>;
   };
   schools: SchoolStat[];
 }
@@ -153,6 +174,11 @@ export default function AdminDashboardClient({
   const mounted = useIsMounted();
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedTeacherIds, setExpandedTeacherIds] = useState<string[]>([]);
+  const [activityRange, setActivityRange] = useState<TrendRange>('7d');
+  const [usageRange, setUsageRange] = useState<TrendRange>('7d');
+  const [usageMetric, setUsageMetric] = useState<
+    'all' | 'login' | 'presensi' | 'siswa'
+  >('all');
 
   const toggleExpandTeacher = (teacherId: string) => {
     setExpandedTeacherIds((prev) =>
@@ -226,15 +252,130 @@ export default function AdminDashboardClient({
     );
   });
 
-  // Activity trend metrics
-  const trendData = stats.activityTrend || [];
-  const totalTrend7Days = trendData.reduce((acc, curr) => acc + curr.total, 0);
+  const rangeOptions: Array<{ value: TrendRange; label: string; totalLabel: string; subtitle: string }> = [
+    { value: '7d', label: '7 Hari', totalLabel: 'Total 7 Hari', subtitle: '7 Hari Terakhir' },
+    { value: 'week', label: 'Minggu Ini', totalLabel: 'Total Minggu Ini', subtitle: 'Minggu Ini (Sen–Min)' },
+    { value: '30d', label: 'Sebulan', totalLabel: 'Total 30 Hari', subtitle: '30 Hari Terakhir' },
+  ];
+
+  const activeActivityRangeMeta =
+    rangeOptions.find((r) => r.value === activityRange) || rangeOptions[0];
+  const activeUsageRangeMeta =
+    rangeOptions.find((r) => r.value === usageRange) || rangeOptions[0];
+
+  // Activity trend metrics berdasarkan filter range
+  const trendData =
+    stats.activityTrendByRange?.[activityRange] || stats.activityTrend || [];
+  const totalTrendSelected = trendData.reduce((acc, curr) => acc + curr.total, 0);
   const peakDay =
     trendData.length > 0
       ? [...trendData].sort((a, b) => b.total - a.total)[0]
       : null;
-  const peakDayLabel = peakDay ? peakDay.day : '-';
+  const peakDayLabel = peakDay
+    ? activityRange === '30d'
+      ? peakDay.date
+      : peakDay.day
+    : '-';
   const peakDayTotal = peakDay ? peakDay.total : 0;
+
+  // Usage trend metrics (Login, Pengisian Presensi, Pengisian Data Siswa)
+  const usageTrendData = stats.usageTrendByRange?.[usageRange] || [];
+  const getUsageItemValue = (item: UsageTrendItem) => {
+    if (usageMetric === 'login') return item.login;
+    if (usageMetric === 'presensi') return item.presensi;
+    if (usageMetric === 'siswa') return item.siswa;
+    return item.total;
+  };
+  const totalUsageSelected = usageTrendData.reduce(
+    (acc, curr) => acc + getUsageItemValue(curr),
+    0,
+  );
+  const usagePeakDay =
+    usageTrendData.length > 0
+      ? [...usageTrendData].sort(
+          (a, b) => getUsageItemValue(b) - getUsageItemValue(a),
+        )[0]
+      : null;
+  const usagePeakLabel = usagePeakDay
+    ? usageRange === '30d'
+      ? usagePeakDay.date
+      : usagePeakDay.day
+    : '-';
+  const usagePeakTotal = usagePeakDay ? getUsageItemValue(usagePeakDay) : 0;
+
+  const usageMetricOptions: Array<{
+    value: 'all' | 'login' | 'presensi' | 'siswa';
+    label: string;
+    unit: string;
+  }> = [
+    { value: 'all', label: 'Semua', unit: 'Aktivitas' },
+    { value: 'login', label: 'Login', unit: 'Login' },
+    { value: 'presensi', label: 'Presensi', unit: 'Presensi' },
+    { value: 'siswa', label: 'Data Siswa', unit: 'Siswa' },
+  ];
+  const activeUsageMetricMeta =
+    usageMetricOptions.find((m) => m.value === usageMetric) ||
+    usageMetricOptions[0];
+
+  // Statistik sekolah diurutkan dari guru terbanyak lalu siswa terbanyak
+  const sortedSchools = [...schools].sort((a, b) => {
+    const teacherDiff = (b.teacherCount || 0) - (a.teacherCount || 0);
+    if (teacherDiff !== 0) return teacherDiff;
+    const studentDiff = (b.studentCount || 0) - (a.studentCount || 0);
+    if (studentDiff !== 0) return studentDiff;
+    return a.name.localeCompare(b.name, 'id-ID');
+  });
+
+  // Gabungan semua aktivitas terkini (Jurnal KBM, Presensi, Nilai, Data Siswa, Feedback, Login)
+  const recentActivities: RecentActivity[] =
+    stats.recentActivities && stats.recentActivities.length > 0
+      ? stats.recentActivities
+      : (stats.recentJournals || []).map((j) => ({
+          id: j.id,
+          type: 'jurnal' as const,
+          teacherName: j.teacherName,
+          schoolName: j.schoolName,
+          className: j.className,
+          title: j.subject,
+          description: j.material,
+          date: j.date,
+        }));
+
+  const activityBadgeConfig: Record<
+    ActivityType,
+    { label: string; badgeClass: string; hoverClass: string }
+  > = {
+    jurnal: {
+      label: 'Jurnal KBM',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      hoverClass: 'hover:border-emerald-300 hover:bg-emerald-50/30',
+    },
+    presensi: {
+      label: 'Presensi',
+      badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
+      hoverClass: 'hover:border-teal-300 hover:bg-teal-50/30',
+    },
+    nilai: {
+      label: 'Nilai',
+      badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+      hoverClass: 'hover:border-sky-300 hover:bg-sky-50/30',
+    },
+    siswa: {
+      label: 'Data Siswa',
+      badgeClass: 'bg-violet-50 text-violet-700 border-violet-200',
+      hoverClass: 'hover:border-violet-300 hover:bg-violet-50/30',
+    },
+    feedback: {
+      label: 'Feedback',
+      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+      hoverClass: 'hover:border-amber-300 hover:bg-amber-50/30',
+    },
+    login: {
+      label: 'Login',
+      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+      hoverClass: 'hover:border-slate-300 hover:bg-slate-100/60',
+    },
+  };
 
   return (
     <div className='space-y-8'>
@@ -249,7 +390,7 @@ export default function AdminDashboardClient({
         </p>
       </div>
 
-      {/* 2-Column Section for Statistik Sekolah & Pengguna Online */}
+      {/* 2-Column Section for Statistik Sekolah & Aktivitas Terkini */}
       <div className='grid gap-6 md:grid-cols-2'>
         {/* Statistik Sekolah */}
         <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs flex flex-col justify-between'>
@@ -260,7 +401,7 @@ export default function AdminDashboardClient({
                   Statistik Sekolah
                 </CardTitle>
                 <CardDescription className='text-xs text-slate-500 mt-1'>
-                  Jumlah guru dan siswa per sekolah terdaftar.
+                  Diurutkan berdasarkan jumlah guru dan siswa terbanyak.
                 </CardDescription>
               </div>
               <Link
@@ -272,8 +413,8 @@ export default function AdminDashboardClient({
               </Link>
             </CardHeader>
             <CardContent className='px-6 pb-6'>
-              {schools.length > 0 ? (
-                <div className='overflow-x-auto min-w-0 max-w-full'>
+              {sortedSchools.length > 0 ? (
+                <div className='overflow-x-auto max-h-[260px] overflow-y-auto min-w-0 max-w-full pr-1'>
                   <table className='w-full text-left text-xs text-slate-700 border-collapse'>
                     <thead>
                       <tr className='border-b border-slate-200/80 text-slate-700 uppercase tracking-wider text-[10px] font-bold'>
@@ -283,7 +424,7 @@ export default function AdminDashboardClient({
                       </tr>
                     </thead>
                     <tbody className='divide-y divide-slate-100'>
-                      {schools.map((school) => (
+                      {sortedSchools.map((school) => (
                         <tr
                           key={school._id}
                           className='hover:bg-slate-50/80 transition-colors group'
@@ -311,61 +452,74 @@ export default function AdminDashboardClient({
           </div>
         </Card>
 
-        {/* Pengguna Online */}
+        {/* Aktivitas Terkini */}
         <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs flex flex-col justify-between'>
           <div>
-            <CardHeader className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-6 pb-4'>
+            <CardHeader className='flex flex-row items-center justify-between p-6 pb-4'>
               <div>
                 <CardTitle className='text-md font-bold text-slate-900 flex items-center gap-2'>
-                  <span className='relative flex h-2.5 w-2.5'>
-                    <span className='animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75'></span>
-                    <span className='relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500'></span>
-                  </span>
-                  <span>
-                    Wali Kelas Online ({stats.onlineUsers?.length || 0})
-                  </span>
+                  <span>Aktivitas Terkini</span>
                 </CardTitle>
                 <CardDescription className='text-xs text-slate-500 mt-1'>
-                  Wali kelas aktif 5 menit terakhir beserta peran (role).
+                  Aktivitas terbaru wali kelas: Jurnal KBM, Presensi, Nilai, Data
+                  Siswa, Feedback, dan Login.
                 </CardDescription>
               </div>
             </CardHeader>
             <CardContent className='px-6 pb-6'>
-              {stats.onlineUsers && stats.onlineUsers.length > 0 ? (
-                <div className='space-y-2.5 max-h-[220px] overflow-y-auto pr-1'>
-                  {stats.onlineUsers.map((user) => {
-                    let badgeColor =
-                      'bg-emerald-50 text-emerald-700 border-emerald-200';
-                    if (user.role === 'Kepala Sekolah') {
-                      badgeColor =
-                        'bg-violet-50 text-violet-700 border-violet-200';
-                    }
+              {recentActivities.length > 0 ? (
+                <div className='space-y-2.5 max-h-[260px] overflow-y-auto pr-1'>
+                  {recentActivities.map((activity) => {
+                    const badge =
+                      activityBadgeConfig[activity.type] ||
+                      activityBadgeConfig.jurnal;
 
                     return (
                       <div
-                        key={user.id}
-                        className='flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100/80 transition-colors'
+                        key={activity.id}
+                        className={cn(
+                          'p-2.5 bg-slate-50 border border-slate-200/90 rounded-xl transition-colors',
+                          badge.hoverClass,
+                        )}
                       >
-                        <div className='flex flex-col min-w-0'>
-                          <span className='font-bold text-xs text-slate-900 truncate'>
-                            {user.name}
-                          </span>
-                          <span className='text-[10px] text-slate-500 truncate'>
-                            {user.email}
+                        <div className='flex items-center justify-between gap-2 mb-1'>
+                          <div className='flex items-center gap-1.5 min-w-0'>
+                            <span
+                              className={cn(
+                                'px-1.5 py-0.5 border rounded text-[9px] font-bold uppercase tracking-wider shrink-0',
+                                badge.badgeClass,
+                              )}
+                            >
+                              {badge.label}
+                            </span>
+                            <span className='font-bold text-xs text-slate-900 truncate'>
+                              {activity.teacherName}
+                            </span>
+                            {activity.className &&
+                              activity.className !== '-' && (
+                                <span className='bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0'>
+                                  {activity.className}
+                                </span>
+                              )}
+                          </div>
+                          <span className='text-[10px] text-slate-500 flex items-center gap-1 shrink-0 whitespace-nowrap'>
+                            <Clock className='h-3 w-3 text-slate-400' />
+                            {formatDate(activity.date)}
                           </span>
                         </div>
-                        <span
-                          className={`px-2 py-0.5 border text-[9px] font-bold rounded-md uppercase tracking-wider shrink-0 ml-2 ${badgeColor}`}
-                        >
-                          {user.role}
-                        </span>
+                        <p className='text-xs text-slate-700 font-semibold truncate'>
+                          {activity.title} &bull;{' '}
+                          <span className='font-normal text-slate-600'>
+                            {activity.description}
+                          </span>
+                        </p>
                       </div>
                     );
                   })}
                 </div>
               ) : (
                 <div className='flex flex-col items-center justify-center py-8 text-slate-400 text-xs'>
-                  Belum ada wali kelas yang online.
+                  Belum ada aktivitas terbaru.
                 </div>
               )}
             </CardContent>
@@ -376,27 +530,49 @@ export default function AdminDashboardClient({
       <div className='grid gap-6 md:grid-cols-2'>
         {/* Section Grafik Tren Aktivitas Wali Kelas */}
         <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs'>
-          <CardHeader className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-6 pb-2'>
-            <div>
-              <CardTitle className='text-md font-bold text-slate-900 flex items-center gap-2'>
-                <span>Tren Aktivitas Wali Kelas (7 Hari Terakhir)</span>
-              </CardTitle>
-              <CardDescription className='text-xs text-slate-500 mt-1'>
-                Grafik penginputan Jurnal KBM, Presensi Siswa, dan Nilai
-                Akademik oleh seluruh wali kelas.
-              </CardDescription>
+          <CardHeader className='flex flex-col items-stretch gap-3 p-6 pb-2'>
+            <div className='flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 w-full'>
+              <div className='min-w-0 flex-1'>
+                <CardTitle className='text-md font-bold text-slate-900 flex items-center gap-2'>
+                  <span>
+                    Tren Aktivitas Wali Kelas ({activeActivityRangeMeta.subtitle})
+                  </span>
+                </CardTitle>
+                <CardDescription className='text-xs text-slate-500 mt-1'>
+                  Grafik penginputan Jurnal KBM, Presensi Siswa, dan Nilai
+                  Akademik oleh seluruh wali kelas.
+                </CardDescription>
+              </div>
+
+              <div className='inline-flex items-center rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 shrink-0 self-start sm:ml-auto'>
+                {rangeOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type='button'
+                    onClick={() => setActivityRange(opt.value)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap',
+                      activityRange === opt.value
+                        ? 'bg-white text-emerald-700 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className='flex items-center gap-2 flex-wrap'>
-              <div className='bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 flex items-center gap-2'>
+            <div className='flex items-center gap-2 flex-nowrap overflow-x-auto w-full'>
+              <div className='bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 flex items-center gap-2 whitespace-nowrap shrink-0'>
                 <span className='text-[10px] font-bold text-slate-500 uppercase tracking-wider'>
-                  Total 7 Hari
+                  {activeActivityRangeMeta.totalLabel}
                 </span>
                 <span className='text-xs font-black text-slate-900'>
-                  {totalTrend7Days} Aktivitas
+                  {totalTrendSelected} Aktivitas
                 </span>
               </div>
-              <div className='bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 flex items-center gap-2'>
+              <div className='bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 flex items-center gap-2 whitespace-nowrap shrink-0'>
                 <span className='text-[10px] font-bold text-emerald-700 uppercase tracking-wider'>
                   Puncak
                 </span>
@@ -445,9 +621,10 @@ export default function AdminDashboardClient({
                     stroke='#e2e8f0'
                   />
                   <XAxis
-                    dataKey='fullLabel'
+                    dataKey={activityRange === '30d' ? 'date' : 'fullLabel'}
                     tickLine={false}
                     axisLine={false}
+                    minTickGap={16}
                     tick={{ fontSize: 11, fill: '#64748b' }}
                   />
                   <YAxis
@@ -507,61 +684,150 @@ export default function AdminDashboardClient({
           </CardContent>
         </Card>
 
-        {/* Section Data Baru & Fitur Pemantauan: Aktivitas KBM Terkini */}
-        <div className='grid gap-6 md:grid-cols-1'>
-          {/* Umpan Aktivitas KBM (Jurnal Pembelajaran Terbaru) */}
-          <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs flex flex-col justify-between'>
-            <div>
-              <CardHeader className='flex flex-row items-center justify-between p-6 pb-4'>
-                <div>
-                  <CardTitle className='text-md font-bold text-slate-900 flex items-center gap-2'>
-                    <span>Aktivitas KBM Terkini</span>
-                  </CardTitle>
-                  <CardDescription className='text-xs text-slate-500 mt-1'>
-                    Entri jurnal mengajar terbaru yang diinput oleh wali kelas.
-                  </CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent className='px-6 pb-6'>
-                {stats.recentJournals && stats.recentJournals.length > 0 ? (
-                  <div className='space-y-2.5 max-h-[220px] overflow-y-auto pr-1'>
-                    {stats.recentJournals.map((journal) => (
-                      <div
-                        key={journal.id}
-                        className='p-2.5 bg-slate-50 border border-slate-200/90 rounded-xl hover:border-teal-300 hover:bg-teal-50/30 transition-colors'
-                      >
-                        <div className='flex items-center justify-between mb-1'>
-                          <div className='flex items-center gap-2 min-w-0'>
-                            <span className='font-bold text-xs text-slate-900 truncate'>
-                              {journal.teacherName}
-                            </span>
-                            <span className='bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0'>
-                              {journal.className}
-                            </span>
-                          </div>
-                          <span className='text-[10px] text-slate-500 flex items-center gap-1 shrink-0'>
-                            <Clock className='h-3 w-3 text-slate-400' />
-                            {formatDate(journal.date)}
-                          </span>
-                        </div>
-                        <p className='text-xs text-slate-700 font-semibold truncate'>
-                          {journal.subject} &bull;{' '}
-                          <span className='font-normal text-slate-600'>
-                            {journal.material}
-                          </span>
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className='flex flex-col items-center justify-center py-8 text-slate-400 text-xs'>
-                    Belum ada aktivitas jurnal mengajar.
-                  </div>
-                )}
-              </CardContent>
+        {/* Section Grafik Tren Login, Pengisian Presensi & Data Siswa */}
+        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs'>
+          <CardHeader className='flex flex-col items-stretch gap-3 p-6 pb-2'>
+            <div className='flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 w-full'>
+              <div className='min-w-0 flex-1'>
+                <CardTitle className='text-md font-bold text-slate-900 flex items-center gap-2'>
+                  <span>Tren Login, Presensi & Data Siswa</span>
+                </CardTitle>
+                <CardDescription className='text-xs text-slate-500 mt-1'>
+                  Grafik login guru, pengisian data presensi, dan penambahan data
+                  siswa ({activeUsageRangeMeta.subtitle}).
+                </CardDescription>
+              </div>
+
+              <div className='inline-flex items-center rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 shrink-0 self-start sm:ml-auto'>
+                {rangeOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type='button'
+                    onClick={() => setUsageRange(opt.value)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap',
+                      usageRange === opt.value
+                        ? 'bg-white text-emerald-700 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </Card>
-        </div>
+
+            <div className='flex flex-wrap items-center justify-between gap-2 w-full'>
+              <div className='inline-flex items-center gap-1 flex-wrap'>
+                {usageMetricOptions.map((m) => (
+                  <button
+                    key={m.value}
+                    type='button'
+                    onClick={() => setUsageMetric(m.value)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer whitespace-nowrap',
+                      usageMetric === m.value
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900',
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className='flex items-center gap-2 flex-nowrap overflow-x-auto'>
+                <div className='bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 flex items-center gap-2 whitespace-nowrap shrink-0'>
+                  <span className='text-[10px] font-bold text-slate-500 uppercase tracking-wider'>
+                    Total
+                  </span>
+                  <span className='text-xs font-black text-slate-900'>
+                    {totalUsageSelected} {activeUsageMetricMeta.unit}
+                  </span>
+                </div>
+                <div className='bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 flex items-center gap-2 whitespace-nowrap shrink-0'>
+                  <span className='text-[10px] font-bold text-emerald-700 uppercase tracking-wider'>
+                    Puncak
+                  </span>
+                  <span className='text-xs font-black text-emerald-800'>
+                    {usagePeakLabel} ({usagePeakTotal})
+                  </span>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className='p-6 pt-2'>
+            <div className='h-[280px] w-full pt-4'>
+              <ResponsiveContainer width='100%' height='100%'>
+                <BarChart
+                  data={usageTrendData}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray='3 3'
+                    vertical={false}
+                    stroke='#e2e8f0'
+                  />
+                  <XAxis
+                    dataKey={usageRange === '30d' ? 'date' : 'fullLabel'}
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={16}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                  />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    allowDecimals={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                    }}
+                    labelStyle={{
+                      fontWeight: 'bold',
+                      color: '#0f172a',
+                      marginBottom: '4px',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Legend
+                    iconType='circle'
+                    wrapperStyle={{ paddingTop: '12px', fontSize: '11px' }}
+                  />
+                  {(usageMetric === 'all' || usageMetric === 'login') && (
+                    <Bar
+                      dataKey='login'
+                      name='Login Guru'
+                      fill='#6366f1'
+                      radius={[4, 4, 0, 0]}
+                    />
+                  )}
+                  {(usageMetric === 'all' || usageMetric === 'presensi') && (
+                    <Bar
+                      dataKey='presensi'
+                      name='Data Presensi'
+                      fill='#0d9488'
+                      radius={[4, 4, 0, 0]}
+                    />
+                  )}
+                  {(usageMetric === 'all' || usageMetric === 'siswa') && (
+                    <Bar
+                      dataKey='siswa'
+                      name='Data Siswa'
+                      fill='#059669'
+                      radius={[4, 4, 0, 0]}
+                    />
+                  )}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Detail & Statistik Wali Kelas (Guru) dengan Search Bar */}
@@ -598,65 +864,6 @@ export default function AdminDashboardClient({
           </div>
         </CardHeader>
         <CardContent className='space-y-6 px-6 pb-6'>
-          {/* Mini KPI Ringkasan Aktivitas Sistem */}
-          <div className='grid grid-cols-2 sm:grid-cols-4 gap-3'>
-            <div className='bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center gap-3'>
-              <div className='p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 shrink-0'>
-                <Users className='h-4 w-4' />
-              </div>
-              <div className='min-w-0'>
-                <p className='text-[10px] font-bold text-slate-500 uppercase tracking-wider'>
-                  Total Siswa
-                </p>
-                <p className='text-base font-extrabold text-slate-900'>
-                  {stats.studentCount} Siswa
-                </p>
-              </div>
-            </div>
-
-            <div className='bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center gap-3'>
-              <div className='p-2 rounded-lg bg-teal-50 border border-teal-200 text-teal-700 shrink-0'>
-                <CheckCircle2 className='h-4 w-4' />
-              </div>
-              <div className='min-w-0'>
-                <p className='text-[10px] font-bold text-slate-500 uppercase tracking-wider'>
-                  Rata2 Presensi
-                </p>
-                <p className='text-base font-extrabold text-slate-900'>
-                  {stats.overallAttendanceRate ?? 0}%
-                </p>
-              </div>
-            </div>
-
-            <div className='bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center gap-3'>
-              <div className='p-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 shrink-0'>
-                <BookOpen className='h-4 w-4' />
-              </div>
-              <div className='min-w-0'>
-                <p className='text-[10px] font-bold text-slate-500 uppercase tracking-wider'>
-                  Total Jurnal
-                </p>
-                <p className='text-base font-extrabold text-slate-900'>
-                  {stats.totalJournalCount ?? 0} Entri
-                </p>
-              </div>
-            </div>
-
-            <div className='bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center gap-3'>
-              <div className='p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 shrink-0'>
-                <FileText className='h-4 w-4' />
-              </div>
-              <div className='min-w-0'>
-                <p className='text-[10px] font-bold text-slate-500 uppercase tracking-wider'>
-                  Total Nilai
-                </p>
-                <p className='text-base font-extrabold text-slate-900'>
-                  {stats.totalGradeCount ?? 0} Nilai
-                </p>
-              </div>
-            </div>
-          </div>
-
           {/* Tabel Statistik Wali Kelas */}
           {filteredTeacherStats.length > 0 ? (
             <div className='overflow-x-auto min-w-0 max-w-full rounded-xl border border-slate-200'>
@@ -665,7 +872,7 @@ export default function AdminDashboardClient({
                   <tr className='bg-slate-50 border-b border-slate-200 text-slate-700 text-[11px] font-bold uppercase tracking-wider'>
                     <th className='py-3 px-4'>Nama Guru</th>
                     <th className='py-3 px-4'>Sekolah / Kelas</th>
-                    <th className='py-3 px-4'>Terakhir Login</th>
+                    <th className='py-3 px-4'>Aktivitas Terakhir</th>
                     <th className='py-3 px-4 text-center'>Siswa</th>
                     <th className='py-3 px-4 text-center'>Tingkat Kehadiran</th>
                     <th className='py-3 px-4 text-center'>Jurnal</th>
@@ -781,14 +988,21 @@ export default function AdminDashboardClient({
                             </div>
                           </td>
                           <td className='py-3.5 px-4'>
-                            {formatLastLogin(teacher.lastLoginAt) ? (
+                            {formatLastLogin(
+                              teacher.lastActivityAt || teacher.lastLoginAt,
+                            ) ? (
                               <div className='flex items-center gap-1.5 text-xs text-slate-700 font-medium whitespace-nowrap'>
                                 <Clock className='h-3.5 w-3.5 text-emerald-600 shrink-0' />
-                                <span>{formatLastLogin(teacher.lastLoginAt)}</span>
+                                <span>
+                                  {formatLastLogin(
+                                    teacher.lastActivityAt ||
+                                      teacher.lastLoginAt,
+                                  )}
+                                </span>
                               </div>
                             ) : (
                               <span className='inline-flex items-center text-[11px] text-slate-400 italic bg-slate-50 px-2 py-0.5 rounded border border-slate-200/60 whitespace-nowrap'>
-                                Belum pernah login
+                                Belum ada aktivitas
                               </span>
                             )}
                           </td>
