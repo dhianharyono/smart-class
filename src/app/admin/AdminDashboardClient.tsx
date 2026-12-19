@@ -17,8 +17,12 @@ import {
   Search,
   Clock,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Layers,
+  X,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
   ResponsiveContainer,
@@ -173,6 +177,8 @@ export default function AdminDashboardClient({
 }: AdminDashboardClientProps) {
   const mounted = useIsMounted();
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [expandedTeacherIds, setExpandedTeacherIds] = useState<string[]>([]);
   const [activityRange, setActivityRange] = useState<TrendRange>('7d');
   const [usageRange, setUsageRange] = useState<TrendRange>('7d');
@@ -251,6 +257,27 @@ export default function AdminDashboardClient({
       matchesClass
     );
   });
+
+  // Pagination for Statistik & Pemantauan Guru
+  const totalTeachers = filteredTeacherStats.length;
+  const totalPages = Math.max(1, Math.ceil(totalTeachers / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalTeachers);
+  const paginatedTeacherStats = filteredTeacherStats.slice(
+    startIndex,
+    endIndex,
+  );
+
+  const handleTeacherSearchChange = (value: string) => {
+    setSearchTerm(value);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+  };
 
   const rangeOptions: Array<{ value: TrendRange; label: string; totalLabel: string; subtitle: string }> = [
     { value: '7d', label: '7 Hari', totalLabel: 'Total 7 Hari', subtitle: '7 Hari Terakhir' },
@@ -850,9 +877,19 @@ export default function AdminDashboardClient({
                 type='text'
                 placeholder='Cari guru, sekolah, kelas...'
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className='w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white transition-colors'
+                onChange={(e) => handleTeacherSearchChange(e.target.value)}
+                className='w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-slate-300 focus:bg-white transition-colors'
               />
+              {searchTerm && (
+                <button
+                  type='button'
+                  onClick={() => handleTeacherSearchChange('')}
+                  aria-label='Hapus pencarian'
+                  className='absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer'
+                >
+                  <X className='h-3.5 w-3.5' />
+                </button>
+              )}
             </div>
             <Link
               href='/admin/guru'
@@ -865,23 +902,24 @@ export default function AdminDashboardClient({
         </CardHeader>
         <CardContent className='space-y-6 px-6 pb-6'>
           {/* Tabel Statistik Wali Kelas */}
-          {filteredTeacherStats.length > 0 ? (
-            <div className='overflow-x-auto min-w-0 max-w-full rounded-xl border border-slate-200'>
-              <table className='w-full min-w-[880px] text-left text-sm text-slate-700 border-collapse'>
-                <thead>
-                  <tr className='bg-slate-50 border-b border-slate-200 text-slate-700 text-[11px] font-bold uppercase tracking-wider'>
-                    <th className='py-3 px-4'>Nama Guru</th>
-                    <th className='py-3 px-4'>Sekolah / Kelas</th>
-                    <th className='py-3 px-4'>Aktivitas Terakhir</th>
-                    <th className='py-3 px-4 text-center'>Siswa</th>
-                    <th className='py-3 px-4 text-center'>Tingkat Kehadiran</th>
-                    <th className='py-3 px-4 text-center'>Jurnal</th>
-                    <th className='py-3 px-4 text-center'>Nilai</th>
-                    <th className='py-3 px-4 text-center'>Rincian</th>
-                  </tr>
-                </thead>
-                <tbody className='divide-y divide-slate-100'>
-                  {filteredTeacherStats.map((teacher) => {
+          {paginatedTeacherStats.length > 0 ? (
+            <div className='rounded-xl border border-slate-200 overflow-hidden'>
+              <div className='overflow-x-auto min-w-0 max-w-full'>
+                <table className='w-full min-w-[880px] text-left text-sm text-slate-700 border-collapse'>
+                  <thead>
+                    <tr className='bg-slate-50 border-b border-slate-200 text-slate-700 text-[11px] font-bold uppercase tracking-wider'>
+                      <th className='py-3 px-4'>Nama Guru</th>
+                      <th className='py-3 px-4'>Sekolah / Kelas</th>
+                      <th className='py-3 px-4'>Aktivitas Terakhir</th>
+                      <th className='py-3 px-4 text-center'>Siswa</th>
+                      <th className='py-3 px-4 text-center'>Tingkat Kehadiran</th>
+                      <th className='py-3 px-4 text-center'>Jurnal</th>
+                      <th className='py-3 px-4 text-center'>Nilai</th>
+                      <th className='py-3 px-4 text-center'>Rincian</th>
+                    </tr>
+                  </thead>
+                  <tbody className='divide-y divide-slate-100'>
+                    {paginatedTeacherStats.map((teacher) => {
                     const rate = teacher.attendanceRate ?? 0;
                     const hasAttendance = (teacher.totalAttendance ?? 0) > 0;
                     const isExpanded = expandedTeacherIds.includes(teacher.id);
@@ -1180,6 +1218,86 @@ export default function AdminDashboardClient({
                   })}
                 </tbody>
               </table>
+              </div>
+
+              {/* Pagination Footer */}
+              <div className='flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/40 text-xs text-slate-600'>
+                <div className='flex items-center gap-3'>
+                  <span>
+                    Menampilkan{' '}
+                    <strong className='text-slate-900 font-bold'>
+                      {startIndex + 1}–{endIndex}
+                    </strong>{' '}
+                    dari{' '}
+                    <strong className='text-slate-900 font-bold'>
+                      {totalTeachers}
+                    </strong>{' '}
+                    guru
+                  </span>
+                  <div className='flex items-center gap-1.5 border-l border-slate-200 pl-3'>
+                    <span className='text-slate-500'>Tampilkan:</span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) =>
+                        handlePageSizeChange(Number(e.target.value))
+                      }
+                      aria-label='Jumlah data per halaman'
+                      className='bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer'
+                    >
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className='flex items-center gap-1'>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                    className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                  >
+                    <ChevronLeft className='h-3.5 w-3.5' />
+                    <span className='hidden sm:inline'>Sebelumnya</span>
+                  </Button>
+
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                    (page) => (
+                      <Button
+                        key={page}
+                        type='button'
+                        variant={page === safePage ? 'default' : 'outline'}
+                        size='sm'
+                        onClick={() => setCurrentPage(page)}
+                        className={`h-8 w-8 p-0 rounded-lg text-xs font-bold cursor-pointer ${
+                          page === safePage
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs'
+                            : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {page}
+                      </Button>
+                    ),
+                  )}
+
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(totalPages, p + 1))
+                    }
+                    disabled={safePage >= totalPages}
+                    className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                  >
+                    <span className='hidden sm:inline'>Berikutnya</span>
+                    <ChevronRight className='h-3.5 w-3.5' />
+                  </Button>
+                </div>
+              </div>
             </div>
           ) : (
             <div className='flex flex-col items-center justify-center py-12 text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl'>

@@ -16,6 +16,8 @@ import {
   AlertCircle,
   Calendar,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -38,6 +40,8 @@ export default function ManageSchoolsClient({
   const [schools, setSchools] = useState<SchoolData[]>(initialSchools);
   const [newSchoolName, setNewSchoolName] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -142,6 +146,24 @@ export default function ManageSchoolsClient({
     return s.name.toLowerCase().includes(query);
   });
 
+  // Pagination
+  const totalItems = filteredSchools.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const paginatedSchools = filteredSchools.slice(startIndex, endIndex);
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+  };
+
   return (
     <div className='space-y-6 animate-fade-in pb-12'>
       {/* Header Bar */}
@@ -167,40 +189,53 @@ export default function ManageSchoolsClient({
         </Button>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs'>
-        <div className='flex-1 relative'>
-          <Search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400' />
-          <input
-            type='text'
-            placeholder='Cari nama sekolah...'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className='w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none rounded-xl text-xs sm:text-sm font-medium transition-all'
-          />
+      {/* Unified Filter + Table + Pagination Card */}
+      <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden py-0 gap-0'>
+        {/* Top Compact Search & Summary Toolbar */}
+        <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 border-b border-slate-100'>
+          <div className='relative w-full sm:w-72 md:w-80'>
+            <Search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400' />
+            <input
+              type='text'
+              placeholder='Cari nama sekolah...'
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className='w-full pl-10 pr-8 h-9 bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 focus:border-slate-300 focus:bg-white focus:outline-none rounded-xl text-xs font-medium transition-all'
+            />
+            {searchQuery && (
+              <button
+                type='button'
+                onClick={() => handleSearchChange('')}
+                aria-label='Hapus pencarian'
+                className='absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer'
+              >
+                <X className='h-3.5 w-3.5' />
+              </button>
+            )}
+          </div>
+          <div className='text-xs text-slate-500 font-medium shrink-0'>
+            Total{' '}
+            <strong className='text-slate-800 font-bold'>{totalItems}</strong>{' '}
+            Sekolah
+          </div>
         </div>
-        <div className='text-xs text-slate-500 font-medium shrink-0'>
-          Menampilkan {filteredSchools.length} dari {schools.length} Sekolah
-        </div>
-      </div>
 
-      {/* Table Card */}
-      <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs'>
         <CardContent className='p-0'>
-          {filteredSchools.length > 0 ? (
-            <div className='overflow-x-auto min-w-0 max-w-full'>
-              <table className='w-full min-w-[650px] text-left text-sm text-slate-700 border-collapse'>
-                <thead>
-                  <tr className='border-b border-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider bg-slate-50'>
-                    <th className='py-3.5 px-6'>Nama Sekolah</th>
-                    <th className='py-3.5 px-6'>Jumlah Guru Terkait</th>
-                    <th className='py-3.5 px-6'>Tanggal Terdaftar</th>
-                    <th className='py-3.5 px-6'>Status</th>
-                    <th className='py-3.5 px-6 text-center'>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className='divide-y divide-slate-100'>
-                  {filteredSchools.map((school) => {
+          {paginatedSchools.length > 0 ? (
+            <>
+              <div className='overflow-x-auto min-w-0 max-w-full'>
+                <table className='w-full min-w-[650px] text-left text-sm text-slate-700 border-collapse'>
+                  <thead>
+                    <tr className='border-b border-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider bg-slate-50'>
+                      <th className='py-3.5 px-6'>Nama Sekolah</th>
+                      <th className='py-3.5 px-6'>Jumlah Guru Terkait</th>
+                      <th className='py-3.5 px-6'>Tanggal Terdaftar</th>
+                      <th className='py-3.5 px-6'>Status</th>
+                      <th className='py-3.5 px-6 text-center'>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className='divide-y divide-slate-100'>
+                    {paginatedSchools.map((school) => {
                     const hasTeachers = (school.teacherCount || 0) > 0;
                     return (
                       <tr
@@ -287,7 +322,87 @@ export default function ManageSchoolsClient({
                   })}
                 </tbody>
               </table>
-            </div>
+              </div>
+
+              {/* Pagination Footer */}
+              <div className='flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/40 text-xs text-slate-600'>
+                <div className='flex items-center gap-3'>
+                  <span>
+                    Menampilkan{' '}
+                    <strong className='text-slate-900 font-bold'>
+                      {startIndex + 1}–{endIndex}
+                    </strong>{' '}
+                    dari{' '}
+                    <strong className='text-slate-900 font-bold'>
+                      {totalItems}
+                    </strong>{' '}
+                    sekolah
+                  </span>
+                  <div className='flex items-center gap-1.5 border-l border-slate-200 pl-3'>
+                    <span className='text-slate-500'>Tampilkan:</span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) =>
+                        handlePageSizeChange(Number(e.target.value))
+                      }
+                      aria-label='Jumlah data per halaman'
+                      className='bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer'
+                    >
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className='flex items-center gap-1'>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                    className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                  >
+                    <ChevronLeft className='h-3.5 w-3.5' />
+                    <span className='hidden sm:inline'>Sebelumnya</span>
+                  </Button>
+
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                    (page) => (
+                      <Button
+                        key={page}
+                        type='button'
+                        variant={page === safePage ? 'default' : 'outline'}
+                        size='sm'
+                        onClick={() => setCurrentPage(page)}
+                        className={`h-8 w-8 p-0 rounded-lg text-xs font-bold cursor-pointer ${
+                          page === safePage
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs'
+                            : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {page}
+                      </Button>
+                    ),
+                  )}
+
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(totalPages, p + 1))
+                    }
+                    disabled={safePage >= totalPages}
+                    className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                  >
+                    <span className='hidden sm:inline'>Berikutnya</span>
+                    <ChevronRight className='h-3.5 w-3.5' />
+                  </Button>
+                </div>
+              </div>
+            </>
           ) : (
             <div className='flex flex-col items-center justify-center py-16 text-slate-400 text-xs gap-2 px-6'>
               <AlertCircle className='h-8 w-8 text-slate-300' />
