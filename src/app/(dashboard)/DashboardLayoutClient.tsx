@@ -1148,11 +1148,6 @@ export default function DashboardLayoutClient({
             {renderClassSwitcherPill(false)}
           </div>
           <div className='flex items-center gap-3.5 text-xs text-slate-500 font-medium'>
-            {teacher.schoolName && (
-              <span className='hidden lg:inline-block px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200/80 text-slate-700 font-semibold text-xs'>
-                {teacher.schoolName}
-              </span>
-            )}
             {renderProfileDropdown(false)}
           </div>
         </header>

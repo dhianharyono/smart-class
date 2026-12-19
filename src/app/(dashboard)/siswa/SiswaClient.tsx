@@ -19,9 +19,10 @@ import {
   User,
   GraduationCap,
   HeartHandshake,
+  ChevronLeft,
+  ChevronRight,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   Sparkles,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,8 @@ export default function SiswaClient({ initialStudents }: SiswaClientProps) {
   const router = useRouter();
   const [students, setStudents] = useState<StudentData[]>(initialStudents);
   const [search, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // Dialog Open States
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -117,6 +120,24 @@ export default function SiswaClient({ initialStudents }: SiswaClientProps) {
       student.className.toLowerCase().includes(q)
     );
   });
+
+  // Pagination
+  const totalItems = filteredStudents.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const paginatedStudents = filteredStudents.slice(startIndex, endIndex);
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+  };
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const handleQuickAddSubmit = async (e: React.FormEvent) => {
@@ -220,21 +241,39 @@ export default function SiswaClient({ initialStudents }: SiswaClientProps) {
         </div>
       </div>
 
-      {/* Filter / Search Bar */}
-      <div className='flex items-center gap-3 bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs'>
-        <div className='relative flex-1'>
-          <Search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400' />
-          <Input
-            placeholder='Cari siswa berdasarkan nama, NIS, NISN, atau kelas...'
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className='pl-10 bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 rounded-xl h-10 text-xs'
-          />
-        </div>
-      </div>
+      {/* Unified Filter + Table + Pagination Card */}
+      <Card className='bg-white border-slate-200/80 rounded-2xl overflow-hidden shadow-xs py-0 gap-0'>
+        {/* Top Search & Summary Toolbar */}
+        <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100'>
+          <div className='relative w-full sm:w-72 md:w-80'>
+            <Search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400' />
+            <Input
+              placeholder='Cari nama, NIS, NISN, atau kelas...'
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className='pl-10 pr-8 bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 rounded-xl h-9 text-xs'
+            />
+            {search && (
+              <button
+                type='button'
+                onClick={() => handleSearchChange('')}
+                aria-label='Hapus pencarian'
+                className='absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer'
+              >
+                <X className='h-3.5 w-3.5' />
+              </button>
+            )}
+          </div>
 
-      {/* Main Table */}
-      <Card className='bg-white border-slate-200/80 rounded-2xl overflow-hidden shadow-xs'>
+          <div className='flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500'>
+            <span>
+              Total{' '}
+              <strong className='text-slate-800 font-bold'>{totalItems}</strong>{' '}
+              siswa
+            </span>
+          </div>
+        </div>
+
         <CardContent className='p-0'>
           <Table>
             <TableHeader className='bg-slate-50/80 border-b border-slate-200'>
@@ -261,14 +300,14 @@ export default function SiswaClient({ initialStudents }: SiswaClientProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredStudents.length > 0 ? (
-                filteredStudents.map((student, index) => (
+              {paginatedStudents.length > 0 ? (
+                paginatedStudents.map((student, index) => (
                   <TableRow
                     key={student._id}
                     className='border-b border-slate-100 hover:bg-slate-50/80 text-slate-700 transition-colors text-xs'
                   >
                     <TableCell className='text-center font-medium text-slate-500'>
-                      {index + 1}
+                      {startIndex + index + 1}
                     </TableCell>
 
                     <TableCell>
@@ -404,6 +443,87 @@ export default function SiswaClient({ initialStudents }: SiswaClientProps) {
               )}
             </TableBody>
           </Table>
+
+          {/* Pagination Footer */}
+          {totalItems > 0 && (
+            <div className='flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/40 text-xs text-slate-600'>
+              <div className='flex items-center gap-3'>
+                <span>
+                  Menampilkan{' '}
+                  <strong className='text-slate-900 font-bold'>
+                    {startIndex + 1}–{endIndex}
+                  </strong>{' '}
+                  dari{' '}
+                  <strong className='text-slate-900 font-bold'>
+                    {totalItems}
+                  </strong>{' '}
+                  siswa
+                </span>
+                <div className='flex items-center gap-1.5 border-l border-slate-200 pl-3'>
+                  <span className='text-slate-500'>Tampilkan:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) =>
+                      handlePageSizeChange(Number(e.target.value))
+                    }
+                    aria-label='Jumlah data per halaman'
+                    className='bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer'
+                  >
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className='flex items-center gap-1'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                >
+                  <ChevronLeft className='h-3.5 w-3.5' />
+                  <span className='hidden sm:inline'>Sebelumnya</span>
+                </Button>
+
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                  (page) => (
+                    <Button
+                      key={page}
+                      type='button'
+                      variant={page === safePage ? 'default' : 'outline'}
+                      size='sm'
+                      onClick={() => setCurrentPage(page)}
+                      className={`h-8 w-8 p-0 rounded-lg text-xs font-bold cursor-pointer ${
+                        page === safePage
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs'
+                          : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {page}
+                    </Button>
+                  ),
+                )}
+
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  disabled={safePage >= totalPages}
+                  className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                >
+                  <span className='hidden sm:inline'>Berikutnya</span>
+                  <ChevronRight className='h-3.5 w-3.5' />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 

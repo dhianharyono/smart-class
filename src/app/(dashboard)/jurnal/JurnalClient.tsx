@@ -25,11 +25,13 @@ import {
   UserCheck,
   BookMarked,
   FileText,
-  Activity,
   CheckCircle2,
   Upload,
   RotateCcw,
   ImageIcon,
+  X,
+  ChevronLeft,
+  ChevronRight,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   School,
 } from 'lucide-react';
@@ -86,6 +88,8 @@ interface StudentAttendanceItem {
 export default function JurnalClient() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // View Tab State (Data Management vs A4 Print Live Preview)
   const [activeViewTab, setActiveViewTab] = useState<'data' | 'preview'>(
@@ -629,16 +633,23 @@ export default function JurnalClient() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const totalAbsences = totalS + totalI + totalA;
 
-  const thisMonthCount = React.useMemo(() => {
-    if (!journals) return 0;
-    const now = new Date();
-    return journals.filter((j) => {
-      const d = new Date(j.date);
-      return (
-        d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
-      );
-    }).length;
-  }, [journals]);
+  // Pagination for Data Table
+  const totalItems = filteredJournals.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const paginatedJournals = filteredJournals.slice(startIndex, endIndex);
+
+  const handleSearchChange = (value: string) => {
+    setSearchTerm(value);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+  };
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const monthlyChartData = React.useMemo(() => {
@@ -1304,87 +1315,6 @@ export default function JurnalClient() {
       ) : (
         /* ==================== DATA MANAGEMENT & ANALYTICS MODE ==================== */
         <>
-          {/* Overview Cards & Analytics Section (Print Hidden) */}
-          <div className='space-y-4 print:hidden'>
-            <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-4'>
-              <Card className='bg-white border-slate-200/80 shadow-xs rounded-2xl p-4 sm:p-5 py-3.5 sm:py-4'>
-                <div className='flex items-center justify-between'>
-                  <span className='text-xs font-bold text-slate-500 uppercase tracking-wider'>
-                    Total Pertemuan
-                  </span>
-                  <div className='p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700'>
-                    <BookOpen className='h-4 w-4' />
-                  </div>
-                </div>
-                <div className='mt-2'>
-                  <div className='text-2xl font-bold tracking-tight text-slate-900 leading-none'>
-                    {totalEntries} Kali
-                  </div>
-                  <p className='text-[10px] text-slate-500 mt-1'>
-                    {thisMonthCount} pertemuan di bulan ini
-                  </p>
-                </div>
-              </Card>
-
-              <Card className='bg-white border-slate-200/80 shadow-xs rounded-2xl p-4 sm:p-5 py-3.5 sm:py-4'>
-                <div className='flex items-center justify-between'>
-                  <span className='text-xs font-bold text-slate-500 uppercase tracking-wider'>
-                    Sakit (S)
-                  </span>
-                  <div className='p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-700'>
-                    <Activity className='h-4 w-4' />
-                  </div>
-                </div>
-                <div className='mt-2'>
-                  <div className='text-2xl font-bold tracking-tight text-slate-900 leading-none'>
-                    {totalS} Siswa
-                  </div>
-                  <p className='text-[10px] text-slate-500 mt-1'>
-                    Akumulasi siswa sakit
-                  </p>
-                </div>
-              </Card>
-
-              <Card className='bg-white border-slate-200/80 shadow-xs rounded-2xl p-4 sm:p-5 py-3.5 sm:py-4'>
-                <div className='flex items-center justify-between'>
-                  <span className='text-xs font-bold text-slate-500 uppercase tracking-wider'>
-                    Izin (I)
-                  </span>
-                  <div className='p-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-700'>
-                    <UserCheck className='h-4 w-4' />
-                  </div>
-                </div>
-                <div className='mt-2'>
-                  <div className='text-2xl font-bold tracking-tight text-slate-900 leading-none'>
-                    {totalI} Siswa
-                  </div>
-                  <p className='text-[10px] text-slate-500 mt-1'>
-                    Akumulasi siswa izin
-                  </p>
-                </div>
-              </Card>
-
-              <Card className='bg-white border-slate-200/80 shadow-xs rounded-2xl p-4 sm:p-5 py-3.5 sm:py-4'>
-                <div className='flex items-center justify-between'>
-                  <span className='text-xs font-bold text-slate-500 uppercase tracking-wider'>
-                    Tanpa Keterangan (A)
-                  </span>
-                  <div className='p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700'>
-                    <FileText className='h-4 w-4' />
-                  </div>
-                </div>
-                <div className='mt-2'>
-                  <div className='text-2xl font-bold tracking-tight text-slate-900 leading-none'>
-                    {totalA} Siswa
-                  </div>
-                  <p className='text-[10px] text-slate-500 mt-1'>
-                    Total tanpa keterangan
-                  </p>
-                </div>
-              </Card>
-            </div>
-          </div>
-
           {/* Document Header Card */}
           <Card className='bg-white border-slate-200/80 shadow-xs rounded-2xl p-6 relative overflow-hidden group'>
             <div className='flex items-center justify-center relative mb-6 border-b border-slate-200 pb-4'>
@@ -1467,165 +1397,284 @@ export default function JurnalClient() {
             </div>
           </Card>
 
-          {/* Search Bar (Print Hidden) */}
-          <div className='flex items-center gap-3 print:hidden'>
-            <div className='relative flex-1'>
-              <Search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400' />
-              <Input
-                placeholder='Cari tanggal, KD, materi, atau kegiatan pembelajaran...'
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className='pl-10 bg-white border-slate-200 focus:border-emerald-500 text-slate-900 rounded-xl text-xs h-10 shadow-xs'
-              />
+          {/* Unified Search Filter + Main Journal Table + Pagination Card */}
+          <Card className='bg-white border-slate-200/80 rounded-2xl overflow-hidden shadow-xs py-0 gap-0 print:border-none print:shadow-none print:bg-white'>
+            {/* Top Search & Summary Toolbar */}
+            <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100 print:hidden'>
+              <div className='relative w-full sm:w-72 md:w-80'>
+                <Search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400' />
+                <Input
+                  placeholder='Cari tanggal, KD, materi, atau kegiatan...'
+                  value={searchTerm}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  className='pl-10 pr-8 bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-300 focus-visible:ring-0 rounded-xl text-xs h-9'
+                />
+                {searchTerm && (
+                  <button
+                    type='button'
+                    onClick={() => handleSearchChange('')}
+                    aria-label='Hapus pencarian'
+                    className='absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer'
+                  >
+                    <X className='h-3.5 w-3.5' />
+                  </button>
+                )}
+              </div>
+
+              <div className='flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500'>
+                <span>
+                  Total{' '}
+                  <strong className='text-slate-800 font-bold'>
+                    {totalItems}
+                  </strong>{' '}
+                  pertemuan
+                </span>
+              </div>
             </div>
-          </div>
 
-          {/* Main Journal Table */}
-          <Card className='bg-white border-slate-200/80 rounded-2xl overflow-hidden shadow-xs print:border-none print:shadow-none print:bg-white'>
             <CardContent className='p-0'>
-              {filteredJournals && filteredJournals.length > 0 ? (
-                <div className='overflow-x-auto'>
-                  <Table className='print:text-black print:border-collapse print:w-full'>
-                    <TableHeader className='bg-slate-50/80 border-b border-slate-200 print:bg-zinc-200'>
-                      <TableRow className='border-b border-slate-200 text-xs font-bold text-slate-700 print:text-black print:border-black'>
-                        <TableHead
-                          rowSpan={2}
-                          className='w-12 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
-                        >
-                          No
-                        </TableHead>
-                        <TableHead
-                          rowSpan={2}
-                          className='w-36 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
-                        >
-                          Hari / Tanggal
-                        </TableHead>
-                        <TableHead
-                          rowSpan={2}
-                          className='w-24 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
-                        >
-                          Pertemuan ke-
-                        </TableHead>
-                        <TableHead
-                          rowSpan={2}
-                          className='w-64 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
-                        >
-                          Kompetensi Dasar / CP
-                        </TableHead>
-                        <TableHead
-                          rowSpan={2}
-                          className='w-52 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
-                        >
-                          Materi Pembelajaran
-                        </TableHead>
-                        <TableHead
-                          rowSpan={2}
-                          className='w-64 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
-                        >
-                          Kegiatan KBM
-                        </TableHead>
-                        <TableHead
-                          colSpan={3}
-                          className='text-center text-slate-700 font-bold border-b border-r border-slate-200 print:border-black print:text-black'
-                        >
-                          Absensi Siswa
-                        </TableHead>
-                        <TableHead
-                          rowSpan={2}
-                          className='w-48 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
-                        >
-                          Catatan / Keterangan
-                        </TableHead>
-                        <TableHead
-                          rowSpan={2}
-                          className='w-24 text-center text-slate-700 font-bold print:hidden'
-                        >
-                          Aksi
-                        </TableHead>
-                      </TableRow>
-                      <TableRow className='border-b border-slate-200 text-xs font-bold text-slate-700 print:text-black print:border-black'>
-                        <TableHead className='w-10 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'>
-                          S
-                        </TableHead>
-                        <TableHead className='w-10 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'>
-                          I
-                        </TableHead>
-                        <TableHead className='w-10 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'>
-                          A
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredJournals.map((entry, index) => {
-                        const formattedDate = new Date(
-                          entry.date,
-                        ).toLocaleDateString('id-ID', {
-                          weekday: 'long',
-                          day: 'numeric',
-                          month: 'long',
-                          year: 'numeric',
-                        });
-
-                        return (
-                          <TableRow
-                            key={entry._id}
-                            className='border-b border-slate-100 hover:bg-slate-50/80 transition-colors text-xs print:border-black print:text-black'
+              {paginatedJournals && paginatedJournals.length > 0 ? (
+                <>
+                  <div className='overflow-x-auto'>
+                    <Table className='print:text-black print:border-collapse print:w-full'>
+                      <TableHeader className='bg-slate-50/80 border-b border-slate-200 print:bg-zinc-200'>
+                        <TableRow className='border-b border-slate-200 text-xs font-bold text-slate-700 print:text-black print:border-black'>
+                          <TableHead
+                            rowSpan={2}
+                            className='w-12 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
                           >
-                            <TableCell className='text-center font-medium text-slate-500 border-r border-slate-200 print:border-black print:text-black'>
-                              {index + 1}
-                            </TableCell>
-                            <TableCell className='font-semibold text-slate-900 border-r border-slate-200 print:border-black print:text-black'>
-                              {formattedDate}
-                            </TableCell>
-                            <TableCell className='text-center font-bold text-emerald-600 border-r border-slate-200 print:border-black print:text-black'>
-                              {entry.meetingNo}
-                            </TableCell>
-                            <TableCell className='whitespace-pre-line text-slate-700 leading-relaxed border-r border-slate-200 print:border-black print:text-black'>
-                              {entry.basicCompetency}
-                            </TableCell>
-                            <TableCell className='whitespace-pre-line text-slate-700 leading-relaxed border-r border-slate-200 print:border-black print:text-black'>
-                              {entry.material}
-                            </TableCell>
-                            <TableCell className='whitespace-pre-line text-slate-700 leading-relaxed border-r border-slate-200 print:border-black print:text-black'>
-                              {entry.learningActivity}
-                            </TableCell>
-                            <TableCell className='text-center font-bold text-amber-600 border-r border-slate-200 print:border-black print:text-black'>
-                              {entry.absentS > 0 ? entry.absentS : ''}
-                            </TableCell>
-                            <TableCell className='text-center font-bold text-blue-600 border-r border-slate-200 print:border-black print:text-black'>
-                              {entry.absentI > 0 ? entry.absentI : ''}
-                            </TableCell>
-                            <TableCell className='text-center font-bold text-rose-600 border-r border-slate-200 print:border-black print:text-black'>
-                              {entry.absentA > 0 ? entry.absentA : ''}
-                            </TableCell>
-                            <TableCell className='whitespace-pre-line text-slate-500 italic border-r border-slate-200 print:border-black print:text-black'>
-                              {entry.notes || '-'}
-                            </TableCell>
-                            <TableCell className='text-center print:hidden'>
-                              <div className='flex items-center justify-center gap-1.5'>
-                                <Button
-                                  size='icon'
-                                  variant='ghost'
-                                  onClick={() => handleOpenEditModal(entry)}
-                                  className='h-7 w-7 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg'
-                                >
-                                  <Edit2 className='h-3.5 w-3.5' />
-                                </Button>
-                                <Button
-                                  size='icon'
-                                  variant='ghost'
-                                  onClick={() => setDeleteId(entry._id)}
-                                  className='h-7 w-7 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg'
-                                >
-                                  <Trash2 className='h-3.5 w-3.5' />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
+                            No
+                          </TableHead>
+                          <TableHead
+                            rowSpan={2}
+                            className='w-36 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
+                          >
+                            Hari / Tanggal
+                          </TableHead>
+                          <TableHead
+                            rowSpan={2}
+                            className='w-24 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
+                          >
+                            Pertemuan ke-
+                          </TableHead>
+                          <TableHead
+                            rowSpan={2}
+                            className='w-64 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
+                          >
+                            Kompetensi Dasar / CP
+                          </TableHead>
+                          <TableHead
+                            rowSpan={2}
+                            className='w-52 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
+                          >
+                            Materi Pembelajaran
+                          </TableHead>
+                          <TableHead
+                            rowSpan={2}
+                            className='w-64 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
+                          >
+                            Kegiatan KBM
+                          </TableHead>
+                          <TableHead
+                            colSpan={3}
+                            className='text-center text-slate-700 font-bold border-b border-r border-slate-200 print:border-black print:text-black'
+                          >
+                            Absensi Siswa
+                          </TableHead>
+                          <TableHead
+                            rowSpan={2}
+                            className='w-48 text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'
+                          >
+                            Catatan / Keterangan
+                          </TableHead>
+                          <TableHead
+                            rowSpan={2}
+                            className='w-24 text-center text-slate-700 font-bold print:hidden'
+                          >
+                            Aksi
+                          </TableHead>
+                        </TableRow>
+                        <TableRow className='border-b border-slate-200 text-xs font-bold text-slate-700 print:text-black print:border-black'>
+                          <TableHead className='w-10 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'>
+                            S
+                          </TableHead>
+                          <TableHead className='w-10 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'>
+                            I
+                          </TableHead>
+                          <TableHead className='w-10 text-center text-slate-700 font-bold border-r border-slate-200 print:border-black print:text-black'>
+                            A
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {paginatedJournals.map((entry, index) => {
+                          const formattedDate = new Date(
+                            entry.date,
+                          ).toLocaleDateString('id-ID', {
+                            weekday: 'long',
+                            day: 'numeric',
+                            month: 'long',
+                            year: 'numeric',
+                          });
+
+                          return (
+                            <TableRow
+                              key={entry._id}
+                              className='border-b border-slate-100 hover:bg-slate-50/80 transition-colors text-xs print:border-black print:text-black'
+                            >
+                              <TableCell className='text-center font-medium text-slate-500 border-r border-slate-200 print:border-black print:text-black'>
+                                {startIndex + index + 1}
+                              </TableCell>
+                              <TableCell className='font-semibold text-slate-900 border-r border-slate-200 print:border-black print:text-black'>
+                                {formattedDate}
+                              </TableCell>
+                              <TableCell className='text-center font-bold text-emerald-600 border-r border-slate-200 print:border-black print:text-black'>
+                                {entry.meetingNo}
+                              </TableCell>
+                              <TableCell className='whitespace-pre-line text-slate-700 leading-relaxed border-r border-slate-200 print:border-black print:text-black'>
+                                {entry.basicCompetency}
+                              </TableCell>
+                              <TableCell className='whitespace-pre-line text-slate-700 leading-relaxed border-r border-slate-200 print:border-black print:text-black'>
+                                {entry.material}
+                              </TableCell>
+                              <TableCell className='whitespace-pre-line text-slate-700 leading-relaxed border-r border-slate-200 print:border-black print:text-black'>
+                                {entry.learningActivity}
+                              </TableCell>
+                              <TableCell className='text-center font-bold text-amber-600 border-r border-slate-200 print:border-black print:text-black'>
+                                {entry.absentS > 0 ? entry.absentS : ''}
+                              </TableCell>
+                              <TableCell className='text-center font-bold text-blue-600 border-r border-slate-200 print:border-black print:text-black'>
+                                {entry.absentI > 0 ? entry.absentI : ''}
+                              </TableCell>
+                              <TableCell className='text-center font-bold text-rose-600 border-r border-slate-200 print:border-black print:text-black'>
+                                {entry.absentA > 0 ? entry.absentA : ''}
+                              </TableCell>
+                              <TableCell className='whitespace-pre-line text-slate-500 italic border-r border-slate-200 print:border-black print:text-black'>
+                                {entry.notes || '-'}
+                              </TableCell>
+                              <TableCell className='text-center print:hidden'>
+                                <div className='flex items-center justify-center gap-1.5'>
+                                  <Button
+                                    size='icon'
+                                    variant='ghost'
+                                    onClick={() => handleOpenEditModal(entry)}
+                                    className='h-7 w-7 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg'
+                                  >
+                                    <Edit2 className='h-3.5 w-3.5' />
+                                  </Button>
+                                  <Button
+                                    size='icon'
+                                    variant='ghost'
+                                    onClick={() => setDeleteId(entry._id)}
+                                    className='h-7 w-7 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg'
+                                  >
+                                    <Trash2 className='h-3.5 w-3.5' />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Pagination Footer */}
+                  <div className='flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/40 text-xs text-slate-600 print:hidden'>
+                    <div className='flex items-center gap-3'>
+                      <span>
+                        Menampilkan{' '}
+                        <strong className='text-slate-900 font-bold'>
+                          {startIndex + 1}–{endIndex}
+                        </strong>{' '}
+                        dari{' '}
+                        <strong className='text-slate-900 font-bold'>
+                          {totalItems}
+                        </strong>{' '}
+                        pertemuan
+                      </span>
+                      <div className='flex items-center gap-1.5 border-l border-slate-200 pl-3'>
+                        <span className='text-slate-500'>Tampilkan:</span>
+                        <select
+                          value={pageSize}
+                          onChange={(e) =>
+                            handlePageSizeChange(Number(e.target.value))
+                          }
+                          aria-label='Jumlah data per halaman'
+                          className='bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer'
+                        >
+                          <option value={10}>10</option>
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className='flex items-center gap-1'>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() =>
+                          setCurrentPage((p) => Math.max(1, p - 1))
+                        }
+                        disabled={safePage <= 1}
+                        className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                      >
+                        <ChevronLeft className='h-3.5 w-3.5' />
+                        <span className='hidden sm:inline'>Sebelumnya</span>
+                      </Button>
+
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                        (page) => (
+                          <Button
+                            key={page}
+                            type='button'
+                            variant={page === safePage ? 'default' : 'outline'}
+                            size='sm'
+                            onClick={() => setCurrentPage(page)}
+                            className={`h-8 w-8 p-0 rounded-lg text-xs font-bold cursor-pointer ${
+                              page === safePage
+                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs'
+                                : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {page}
+                          </Button>
+                        ),
+                      )}
+
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() =>
+                          setCurrentPage((p) => Math.min(totalPages, p + 1))
+                        }
+                        disabled={safePage >= totalPages}
+                        className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                      >
+                        <span className='hidden sm:inline'>Berikutnya</span>
+                        <ChevronRight className='h-3.5 w-3.5' />
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              ) : searchTerm ? (
+                <div className='flex flex-col items-center justify-center py-12 px-4 text-center text-slate-500 text-xs'>
+                  <p className='font-semibold text-slate-700'>
+                    Jurnal dengan kata kunci &quot;{searchTerm}&quot; tidak
+                    ditemukan.
+                  </p>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() => handleSearchChange('')}
+                    className='mt-3 rounded-xl text-xs border-slate-200 cursor-pointer'
+                  >
+                    Reset Pencarian
+                  </Button>
                 </div>
               ) : (
                 <div className='flex flex-col items-center justify-center py-12 sm:py-20 px-4 text-center text-slate-500 max-w-md mx-auto'>

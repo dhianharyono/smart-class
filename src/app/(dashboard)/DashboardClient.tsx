@@ -346,247 +346,101 @@ export default function DashboardClient({ stats }: DashboardClientProps) {
         </div>
       )}
 
-      {/* Jadwal Mengajar Hari Ini Card */}
-      {isJadwalEnabled && (
-        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden'>
-          <CardHeader className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 border-b border-slate-100'>
-            <div className='flex items-center gap-3'>
-              <div className='p-2.5 rounded-xl bg-sky-50 border border-sky-100 text-sky-600 shrink-0'>
-                <CalendarClock className='h-5 w-5' />
-              </div>
-              <div>
-                <CardTitle className='text-base font-bold text-slate-900 flex items-center gap-2'>
-                  <span>Jadwal Mengajar Hari Ini</span>
-                  <span className='px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-800'>
-                    {currentDayName}
-                  </span>
-                </CardTitle>
-                <CardDescription className='text-xs text-slate-500 mt-0.5'>
-                  {todaySlots.length > 0
-                    ? `${todaySlots.length} sesi tatap muka dijadwalkan hari ini`
-                    : `Tidak ada sesi mengajar tatap muka terjadwal untuk hari ${currentDayName}`}
-                </CardDescription>
-              </div>
-            </div>
-            <Link href='/jadwal-mengajar'>
-              <Button
-                variant='outline'
-                size='sm'
-                className='text-xs font-semibold rounded-xl border-slate-200 hover:bg-slate-50 gap-1.5 h-9 cursor-pointer'
-              >
-                <span>Kelola Jadwal (JJM)</span>
-                <ArrowRight className='h-3.5 w-3.5 text-slate-400' />
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent className='p-4 sm:p-5'>
-            {todaySlots.length > 0 ? (
-              <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'>
-                {todaySlots.map((slot) => (
-                  <div
-                    key={slot.id}
-                    className='flex items-center justify-between p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 hover:bg-white hover:shadow-xs transition-all'
-                  >
-                    <div className='min-w-0 flex-1 pr-2'>
-                      <div className='flex items-center gap-2 mb-1'>
-                        <span className='px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-black'>
-                          Jam Ke-{slot.period}
-                        </span>
-                        <span className='text-[11px] text-slate-500 font-semibold flex items-center gap-1'>
-                          <Clock className='h-3 w-3 text-slate-400' />
-                          {slot.startTime} - {slot.endTime}
-                        </span>
-                      </div>
-                      <p className='text-xs font-bold text-slate-900 truncate'>
-                        {slot.subject}
-                      </p>
-                      <p className='text-[11px] text-slate-500 truncate mt-0.5'>
-                        Kelas {slot.className} {slot.room ? `• ${slot.room}` : ''}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className='flex flex-col sm:flex-row items-center justify-between gap-3 py-3 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center sm:text-left'>
-                <div className='flex items-center gap-3'>
-                  <div className='p-2 rounded-lg bg-white border border-slate-200 text-slate-400 shrink-0 hidden sm:block'>
-                    <Clock className='h-4 w-4' />
-                  </div>
-                  <p className='text-xs text-slate-600 font-medium'>
-                    Tidak ada agenda jam mengajar tatap muka untuk hari ini ({currentDayName}). Anda dapat memeriksa atau mengatur jadwal mingguan Anda.
-                  </p>
-                </div>
-                <Link href='/jadwal-mengajar' className='shrink-0'>
-                  <Button
-                    size='sm'
-                    className='bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl h-8 px-3 cursor-pointer shadow-xs'
-                  >
-                    Buka Jadwal Mingguan
-                  </Button>
-                </Link>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Top Section Grid: Rekap Jurnal Mengajar (2 col) & Distribusi Kehadiran (1 col) */}
-      {(isJurnalEnabled || isAbsensiEnabled) && (
+      {/* Row 1: Jadwal Mengajar Hari Ini (2 col) & Distribusi Kehadiran (1 col) */}
+      {(isJadwalEnabled || isAbsensiEnabled) && (
         <div className='grid gap-6 md:grid-cols-3 items-stretch'>
-          {/* Rekap Jurnal Mengajar Guru */}
-          {isJurnalEnabled && (
+          {/* Jadwal Mengajar Hari Ini Card (Revamped Simple List) */}
+          {isJadwalEnabled && (
             <Card
-              className={`bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col justify-between ${isAbsensiEnabled ? 'md:col-span-2' : 'md:col-span-3'}`}
+              className={`bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col py-0 gap-0 ${isAbsensiEnabled ? 'md:col-span-2' : 'md:col-span-3'}`}
             >
-              <CardHeader className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 border-b border-slate-100'>
-                <div className='flex items-center gap-3'>
-                  <div>
-                    <CardTitle className='text-base font-bold text-slate-900'>
-                      Agenda KBM & Jurnal Pembelajaran Terkini
+              <CardHeader className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:px-5 sm:py-4 border-b border-slate-100'>
+                <div className='flex items-center gap-3 min-w-0'>
+                  <div className='p-2.5 rounded-xl bg-sky-50 border border-sky-100 text-sky-600 shrink-0'>
+                    <CalendarClock className='h-5 w-5' />
+                  </div>
+                  <div className='min-w-0'>
+                    <CardTitle className='text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap'>
+                      <span>Jadwal Mengajar Hari Ini</span>
+                      <span className='px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-800'>
+                        {currentDayName}
+                      </span>
                     </CardTitle>
                     <CardDescription className='text-xs text-slate-500 mt-0.5'>
-                      Daftar riwayat agenda mengajar tatap muka dan rekapitulasi absensi siswa terbaru
+                      {todaySlots.length > 0
+                        ? `${todaySlots.length} sesi tatap muka dijadwalkan hari ini`
+                        : `Tidak ada sesi mengajar tatap muka untuk hari ${currentDayName}`}
                     </CardDescription>
                   </div>
                 </div>
+                <Link href='/jadwal-mengajar' className='shrink-0'>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className='text-xs font-semibold rounded-xl border-slate-200 hover:bg-slate-50 gap-1.5 h-8.5 cursor-pointer'
+                  >
+                    <span>Kelola Jadwal</span>
+                    <ArrowRight className='h-3.5 w-3.5 text-slate-400' />
+                  </Button>
+                </Link>
               </CardHeader>
-
-              <CardContent className='p-4 sm:p-5 flex-1 flex flex-col justify-between'>
-                {stats.recentJournals && stats.recentJournals.length > 0 ? (
-                  <div className='space-y-3'>
-                    <div className='overflow-x-auto rounded-xl border border-slate-200/80'>
-                      <table className='w-full text-left text-xs text-slate-700'>
-                        <thead className='bg-slate-50 border-b border-slate-200/80 text-slate-500 font-bold uppercase text-[10px] tracking-wider'>
-                          <tr>
-                            <th className='py-3 px-4'>Pertemuan & Tanggal</th>
-                            <th className='py-3 px-4'>
-                              Mata Pelajaran & Materi
-                            </th>
-                            <th className='py-3 px-4 text-center'>
-                              Absensi (S / I / A)
-                            </th>
-                            <th className='py-3 px-4'>Kegiatan & Catatan</th>
-                          </tr>
-                        </thead>
-                        <tbody className='divide-y divide-slate-100 bg-white font-medium'>
-                          {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                          {stats.recentJournals.map((j: any) => {
-                            const activityLines = formatActivityLines(
-                              j.learningActivity || j.notes,
-                            );
-                            const hasSeparateNotes =
-                              Boolean(j.notes) &&
-                              Boolean(j.learningActivity) &&
-                              j.notes.trim() !== j.learningActivity.trim();
-                            const notesLines = hasSeparateNotes
-                              ? formatActivityLines(j.notes)
-                              : [];
-
-                            return (
-                              <tr
-                                key={j.id}
-                                className='hover:bg-slate-50/80 transition-colors'
-                              >
-                                <td className='py-3.5 px-4 whitespace-nowrap align-top'>
-                                  <div className='flex items-center gap-2'>
-                                    <span className='px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 text-[10px] font-extrabold shrink-0'>
-                                      Sesi {j.meetingNo}
-                                    </span>
-                                    <span className='text-slate-900 font-bold'>
-                                      {j.date}
-                                    </span>
-                                  </div>
-                                </td>
-                                <td className='py-3.5 px-4 align-top'>
-                                  <div>
-                                    <p className='font-bold text-slate-900'>
-                                      {j.subject}
-                                    </p>
-                                    <p className='text-slate-500 text-[11px] mt-0.5 whitespace-pre-line break-words max-w-xs'>
-                                      {j.material}
-                                    </p>
-                                  </div>
-                                </td>
-                                <td className='py-3.5 px-4 text-center whitespace-nowrap align-top'>
-                                  <div className='inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-bold'>
-                                    <span className='text-amber-600'>
-                                      S: {j.absentS}
-                                    </span>
-                                    <span className='text-slate-300'>•</span>
-                                    <span className='text-blue-600'>
-                                      I: {j.absentI}
-                                    </span>
-                                    <span className='text-slate-300'>•</span>
-                                    <span className='text-rose-600'>
-                                      A: {j.absentA}
-                                    </span>
-                                  </div>
-                                </td>
-                                <td className='py-3.5 px-4 align-top min-w-[200px] max-w-sm'>
-                                  {activityLines.length === 0 &&
-                                    notesLines.length === 0 ? (
-                                    <span className='text-slate-400 text-[11px]'>
-                                      -
-                                    </span>
-                                  ) : (
-                                    <div className='space-y-1.5 text-[11px] leading-relaxed'>
-                                      {activityLines.length > 0 && (
-                                        <div className='space-y-1 text-slate-700 font-medium'>
-                                          {activityLines.map((line, idx) => (
-                                            <div
-                                              key={idx}
-                                              className='break-words whitespace-pre-line'
-                                            >
-                                              {line}
-                                            </div>
-                                          ))}
-                                        </div>
-                                      )}
-
-                                      {notesLines.length > 0 && (
-                                        <div className='pt-1 border-t border-slate-100 text-slate-500 space-y-0.5'>
-                                          <span className='font-bold text-[10px] uppercase tracking-wider text-slate-400 block'>
-                                            Catatan:
-                                          </span>
-                                          {notesLines.map((line, idx) => (
-                                            <div
-                                              key={idx}
-                                              className='italic break-words whitespace-pre-line'
-                                            >
-                                              {line}
-                                            </div>
-                                          ))}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+              <CardContent className='px-4 sm:px-5 py-3 flex-1'>
+                {todaySlots.length > 0 ? (
+                  <div className='divide-y divide-slate-100'>
+                    {todaySlots.map((slot) => (
+                      <div
+                        key={slot.id}
+                        className='flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 hover:bg-slate-50/70 -mx-2 px-2 rounded-xl transition-colors'
+                      >
+                        <div className='flex items-center gap-3 min-w-0 flex-1'>
+                          <div className='flex flex-col items-center justify-center w-14 py-1.5 rounded-xl bg-sky-50/90 border border-sky-100 text-sky-700 shrink-0'>
+                            <span className='text-[10px] font-extrabold uppercase leading-none'>
+                              Jam {slot.period}
+                            </span>
+                            <span className='text-[10px] font-semibold text-sky-600/80 tabular-nums mt-1 leading-none'>
+                              {slot.startTime}
+                            </span>
+                          </div>
+                          <div className='min-w-0 flex-1'>
+                            <p className='text-sm font-bold text-slate-900 truncate'>
+                              {slot.subject}
+                            </p>
+                            <p className='text-xs text-slate-500 flex items-center gap-1.5 mt-0.5 truncate'>
+                              <Clock className='h-3 w-3 text-slate-400 shrink-0' />
+                              <span className='tabular-nums'>
+                                {slot.startTime} - {slot.endTime}
+                              </span>
+                              {slot.room && (
+                                <>
+                                  <span className='text-slate-300'>•</span>
+                                  <span className='truncate'>{slot.room}</span>
+                                </>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                        <span className='px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-bold shrink-0'>
+                          Kelas {slot.className}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 ) : (
-                  <div className='flex flex-col items-center justify-center py-8 text-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 my-auto'>
-                    <div className='p-2.5 rounded-xl bg-white border border-slate-200 text-slate-400 shadow-2xs'>
-                      <BookMarked className='h-6 w-6' />
+                  <div className='flex flex-col sm:flex-row items-center justify-between gap-3 py-5 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center sm:text-left'>
+                    <div className='flex items-center gap-3'>
+                      <div className='p-2 rounded-lg bg-white border border-slate-200 text-slate-400 shrink-0 hidden sm:block'>
+                        <Clock className='h-4 w-4' />
+                      </div>
+                      <p className='text-xs text-slate-600 font-medium'>
+                        Tidak ada agenda jam mengajar tatap muka untuk hari ini ({currentDayName}). Anda dapat memeriksa atau mengatur jadwal mingguan Anda.
+                      </p>
                     </div>
-                    <p className='text-xs font-bold text-slate-700 mt-1'>
-                      Belum Ada Catatan Jurnal Mengajar
-                    </p>
-                    <p className='text-[11px] text-slate-400 max-w-xs leading-relaxed'>
-                      Catatan jurnal kegiatan mengajar dan KBM guru akan
-                      tersusun rapi di tabel rekap ini.
-                    </p>
-                    <Link href='/jurnal' className='mt-2'>
+                    <Link href='/jadwal-mengajar' className='shrink-0'>
                       <Button
                         size='sm'
-                        className='bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs px-4 h-9 cursor-pointer shadow-xs'
+                        className='bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl h-8 px-3 cursor-pointer shadow-xs'
                       >
-                        Buat Jurnal Baru
+                        Buka Jadwal Mingguan
                       </Button>
                     </Link>
                   </div>
@@ -595,14 +449,14 @@ export default function DashboardClient({ stats }: DashboardClientProps) {
             </Card>
           )}
 
-          {/* Attendance Pie Chart */}
+          {/* Distribusi Kehadiran Pie Chart */}
           {isAbsensiEnabled && (
             <Card
-              className={`bg-white border-slate-200/80 rounded-2xl shadow-xs flex flex-col justify-between ${isJurnalEnabled ? 'md:col-span-1' : 'md:col-span-3'}`}
+              className={`bg-white border-slate-200/80 rounded-2xl shadow-xs flex flex-col justify-between py-0 gap-0 ${isJadwalEnabled ? 'md:col-span-1' : 'md:col-span-3'}`}
             >
-              <CardHeader className='pb-2'>
-                <div className='flex items-center justify-between'>
-                  <div>
+              <CardHeader className='p-4 sm:px-5 sm:py-4 border-b border-slate-100'>
+                <div className='flex items-center justify-between gap-2'>
+                  <div className='min-w-0'>
                     <CardTitle className='text-base font-bold text-slate-900'>
                       Distribusi Kehadiran
                     </CardTitle>
@@ -615,7 +469,7 @@ export default function DashboardClient({ stats }: DashboardClientProps) {
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className='pt-0 flex flex-col justify-between flex-1 gap-4'>
+              <CardContent className='p-4 sm:p-5 pt-3 flex flex-col justify-between flex-1 gap-4'>
                 {stats.attendanceBreakdown.Hadir +
                   stats.attendanceBreakdown.Sakit +
                   stats.attendanceBreakdown.Izin +
@@ -733,168 +587,349 @@ export default function DashboardClient({ stats }: DashboardClientProps) {
         </div>
       )}
 
-      {/* Monthly Journal Meetings & Absence Analytics Chart */}
-      {isJurnalEnabled &&
-        stats.journalMonthlyStats &&
-        stats.journalMonthlyStats.length > 0 && (
-          <Card className='bg-white border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-xs'>
-            <CardHeader className='pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-0 sm:p-6 sm:pb-2'>
-              <div className='min-w-0 flex-1'>
-                <CardTitle className='text-sm sm:text-md font-bold text-slate-900 flex items-center gap-2'>
-                  <span>
-                    Statistik Pertemuan & Ketidakhadiran Siswa Per Bulan
-                  </span>
+      {/* Row 2: Agenda KBM & Jurnal Pembelajaran Terkini */}
+      {isJurnalEnabled && (
+        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col justify-between py-0 gap-0'>
+          <CardHeader className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 border-b border-slate-100'>
+            <div className='flex items-center gap-3'>
+              <div>
+                <CardTitle className='text-base font-bold text-slate-900'>
+                  Agenda KBM & Jurnal Pembelajaran Terkini
                 </CardTitle>
-                <CardDescription className='text-xs text-slate-500 mt-1'>
-                  Grafik intensitas agenda harian mengajar guru dan
-                  rekapitulasi absensi per bulan
+                <CardDescription className='text-xs text-slate-500 mt-0.5'>
+                  Daftar riwayat agenda mengajar tatap muka dan rekapitulasi absensi siswa terbaru
                 </CardDescription>
               </div>
-              <div className='text-left sm:text-right text-xs bg-emerald-50/80 sm:bg-transparent p-2.5 sm:p-0 rounded-xl border border-emerald-100 sm:border-none shrink-0'>
-                <span className='text-slate-500 inline sm:block font-medium mr-1 sm:mr-0'>
-                  Total Agenda Jurnal:
-                </span>
-                <span className='text-emerald-700 font-extrabold text-xs sm:text-sm'>
-                  {stats.totalJournalEntries || 0} Pertemuan
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent className='h-72 sm:h-80 pt-4 p-0 sm:p-6 sm:pt-4'>
-              <ResponsiveContainer width='100%' height='100%'>
-                <BarChart
-                  data={stats.journalMonthlyStats}
-                  margin={{ top: 10, right: 10, left: -25, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray='3 3'
-                    stroke='#f1f5f9'
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey='month'
-                    stroke='#64748b'
-                    fontSize={10}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis
-                    stroke='#64748b'
-                    fontSize={10}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#ffffff',
-                      borderColor: '#e2e8f0',
-                      borderRadius: '12px',
-                      fontSize: '12px',
-                      boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)',
-                    }}
-                  />
-                  <Legend
-                    wrapperStyle={{ fontSize: '10px', paddingTop: '8px' }}
-                  />
-                  <Bar
-                    dataKey='Pertemuan'
-                    fill='#10b981'
-                    radius={[4, 4, 0, 0]}
-                    name='Sesi Pertemuan'
-                  />
-                  <Bar
-                    dataKey='Sakit'
-                    fill='#f59e0b'
-                    radius={[4, 4, 0, 0]}
-                    name='Sakit (S)'
-                  />
-                  <Bar
-                    dataKey='Izin'
-                    fill='#3b82f6'
-                    radius={[4, 4, 0, 0]}
-                    name='Izin (I)'
-                  />
-                  <Bar
-                    dataKey='Alpha'
-                    fill='#f43f5e'
-                    radius={[4, 4, 0, 0]}
-                    name='Alpha (A)'
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        )}
-
-      {/* Notifications Alert Center */}
-      {isNilaiEnabled && (
-        <>
-          {stats.lowGradeNotifications.length > 0 ? (
-            <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs'>
-              <CardHeader className='flex flex-row items-start gap-3 p-4 sm:p-5 pb-2 sm:pb-3'>
-                <div className='p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 shrink-0 mt-0.5'>
-                  <AlertCircle className='h-5 w-5' />
-                </div>
-                <div className='min-w-0 flex-1'>
-                  <CardTitle className='text-sm sm:text-base font-bold text-slate-900 leading-snug'>
-                    Notifikasi Evaluasi Akademik (Di Bawah KKM &lt; {kkm})
-                  </CardTitle>
-                  <CardDescription className='text-xs text-slate-500 mt-0.5'>
-                    Daftar siswa dengan pencapaian nilai akademis di bawah
-                    standar KKM.
-                  </CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent className='p-4 sm:p-5 pt-0'>
-                <div className='divide-y divide-slate-100'>
-                  {stats.lowGradeNotifications.map((notif) => (
-                    <div
-                      key={notif.gradeId}
-                      className='flex flex-col sm:flex-row sm:items-center justify-between py-3 gap-2 group'
-                    >
-                      <div className='flex flex-col'>
-                        <span className='text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition-colors duration-150'>
-                          {notif.studentName}
-                        </span>
-                        <span className='text-xs text-slate-500 font-medium mt-0.5'>
-                          NIS: {notif.nis} • Kelas: {notif.className}
-                        </span>
-                      </div>
-                      <div className='flex items-center gap-4 self-start sm:self-auto'>
-                        <div className='text-left sm:text-right'>
-                          <span className='text-xs font-semibold text-slate-600 block'>
-                            {notif.subject} ({notif.category})
-                          </span>
-                          <span className='text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full inline-block mt-0.5'>
-                            Skor: {notif.score}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className='bg-gradient-to-r from-emerald-50/90 via-teal-50/40 to-white border border-emerald-200/80 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4'>
-              <div className='flex items-center gap-3.5'>
-                <div>
-                  <h3 className='text-sm sm:text-base font-extrabold text-slate-900'>
-                    Seluruh Siswa Lulus KKM (Standar ≥ {kkm})
-                  </h3>
-                  <p className='text-xs text-slate-500 mt-0.5'>
-                    Tidak ada siswa dengan nilai di bawah standar saat ini.
-                    Seluruh pencapaian akademis dalam kondisi baik.
-                  </p>
-                </div>
-              </div>
-              <span className='inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-100/80 text-emerald-800 text-xs font-bold shrink-0 self-start sm:self-auto border border-emerald-200/80 shadow-2xs'>
-                <CheckCircle2 className='h-3.5 w-3.5 text-emerald-600' />
-                Evaluasi Aman
-              </span>
             </div>
-          )}
-        </>
+          </CardHeader>
+
+          <CardContent className='p-4 sm:p-5 flex-1 flex flex-col justify-between'>
+            {stats.recentJournals && stats.recentJournals.length > 0 ? (
+              <div className='space-y-3'>
+                <div className='overflow-x-auto rounded-xl border border-slate-200/80'>
+                  <table className='w-full text-left text-xs text-slate-700'>
+                    <thead className='bg-slate-50 border-b border-slate-200/80 text-slate-500 font-bold uppercase text-[10px] tracking-wider'>
+                      <tr>
+                        <th className='py-3 px-4'>Pertemuan & Tanggal</th>
+                        <th className='py-3 px-4'>
+                          Mata Pelajaran & Materi
+                        </th>
+                        <th className='py-3 px-4 text-center'>
+                          Absensi (S / I / A)
+                        </th>
+                        <th className='py-3 px-4'>Kegiatan & Catatan</th>
+                      </tr>
+                    </thead>
+                    <tbody className='divide-y divide-slate-100 bg-white font-medium'>
+                      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                      {stats.recentJournals.map((j: any) => {
+                        const activityLines = formatActivityLines(
+                          j.learningActivity || j.notes,
+                        );
+                        const hasSeparateNotes =
+                          Boolean(j.notes) &&
+                          Boolean(j.learningActivity) &&
+                          j.notes.trim() !== j.learningActivity.trim();
+                        const notesLines = hasSeparateNotes
+                          ? formatActivityLines(j.notes)
+                          : [];
+
+                        return (
+                          <tr
+                            key={j.id}
+                            className='hover:bg-slate-50/80 transition-colors'
+                          >
+                            <td className='py-3.5 px-4 whitespace-nowrap align-top'>
+                              <div className='flex items-center gap-2'>
+                                <span className='px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 text-[10px] font-extrabold shrink-0'>
+                                  Sesi {j.meetingNo}
+                                </span>
+                                <span className='text-slate-900 font-bold'>
+                                  {j.date}
+                                </span>
+                              </div>
+                            </td>
+                            <td className='py-3.5 px-4 align-top'>
+                              <div>
+                                <p className='font-bold text-slate-900'>
+                                  {j.subject}
+                                </p>
+                                <p className='text-slate-500 text-[11px] mt-0.5 whitespace-pre-line break-words max-w-xs'>
+                                  {j.material}
+                                </p>
+                              </div>
+                            </td>
+                            <td className='py-3.5 px-4 text-center whitespace-nowrap align-top'>
+                              <div className='inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-bold'>
+                                <span className='text-amber-600'>
+                                  S: {j.absentS}
+                                </span>
+                                <span className='text-slate-300'>•</span>
+                                <span className='text-blue-600'>
+                                  I: {j.absentI}
+                                </span>
+                                <span className='text-slate-300'>•</span>
+                                <span className='text-rose-600'>
+                                  A: {j.absentA}
+                                </span>
+                              </div>
+                            </td>
+                            <td className='py-3.5 px-4 align-top min-w-[200px] max-w-md'>
+                              {activityLines.length === 0 &&
+                                notesLines.length === 0 ? (
+                                <span className='text-slate-400 text-[11px]'>
+                                  -
+                                </span>
+                              ) : (
+                                <div className='space-y-1.5 text-[11px] leading-relaxed'>
+                                  {activityLines.length > 0 && (
+                                    <div className='space-y-1 text-slate-700 font-medium'>
+                                      {activityLines.map((line, idx) => (
+                                        <div
+                                          key={idx}
+                                          className='break-words whitespace-pre-line'
+                                        >
+                                          {line}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+
+                                  {notesLines.length > 0 && (
+                                    <div className='pt-1 border-t border-slate-100 text-slate-500 space-y-0.5'>
+                                      <span className='font-bold text-[10px] uppercase tracking-wider text-slate-400 block'>
+                                        Catatan:
+                                      </span>
+                                      {notesLines.map((line, idx) => (
+                                        <div
+                                          key={idx}
+                                          className='italic break-words whitespace-pre-line'
+                                        >
+                                          {line}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div className='flex flex-col items-center justify-center py-8 text-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 my-auto'>
+                <div className='p-2.5 rounded-xl bg-white border border-slate-200 text-slate-400 shadow-2xs'>
+                  <BookMarked className='h-6 w-6' />
+                </div>
+                <p className='text-xs font-bold text-slate-700 mt-1'>
+                  Belum Ada Catatan Jurnal Mengajar
+                </p>
+                <p className='text-[11px] text-slate-400 max-w-xs leading-relaxed'>
+                  Catatan jurnal kegiatan mengajar dan KBM guru akan
+                  tersusun rapi di tabel rekap ini.
+                </p>
+                <Link href='/jurnal' className='mt-2'>
+                  <Button
+                    size='sm'
+                    className='bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs px-4 h-9 cursor-pointer shadow-xs'
+                  >
+                    Buat Jurnal Baru
+                  </Button>
+                </Link>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
+
+      {/* Row 3: Statistik Pertemuan & Ketidakhadiran (2 col) & Notifikasi Evaluasi Akademik (1 col) */}
+      {((isJurnalEnabled &&
+        stats.journalMonthlyStats &&
+        stats.journalMonthlyStats.length > 0) ||
+        isNilaiEnabled) && (() => {
+        const showJournalChart =
+          isJurnalEnabled &&
+          Boolean(
+            stats.journalMonthlyStats && stats.journalMonthlyStats.length > 0,
+          );
+
+        return (
+          <div className='grid gap-6 md:grid-cols-3 items-stretch'>
+            {/* Monthly Journal Meetings & Absence Analytics Chart */}
+            {showJournalChart && (
+              <Card
+                className={`bg-white border-slate-200/80 rounded-2xl shadow-xs flex flex-col justify-between overflow-hidden py-0 gap-0 ${isNilaiEnabled ? 'md:col-span-2' : 'md:col-span-3'}`}
+              >
+                <CardHeader className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 border-b border-slate-100'>
+                  <div className='min-w-0 flex-1'>
+                    <CardTitle className='text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2'>
+                      <span>
+                        Statistik Pertemuan & Ketidakhadiran Siswa Per Bulan
+                      </span>
+                    </CardTitle>
+                    <CardDescription className='text-xs text-slate-500 mt-0.5'>
+                      Grafik intensitas agenda harian mengajar guru dan
+                      rekapitulasi absensi per bulan
+                    </CardDescription>
+                  </div>
+                  <div className='text-left sm:text-right text-xs bg-emerald-50/80 sm:bg-transparent p-2.5 sm:p-0 rounded-xl border border-emerald-100 sm:border-none shrink-0'>
+                    <span className='text-slate-500 inline sm:block font-medium mr-1 sm:mr-0'>
+                      Total Agenda Jurnal:
+                    </span>
+                    <span className='text-emerald-700 font-extrabold text-xs sm:text-sm'>
+                      {stats.totalJournalEntries || 0} Pertemuan
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent className='h-72 sm:h-80 p-4 sm:p-5 pt-4 flex-1'>
+                  <ResponsiveContainer width='100%' height='100%'>
+                    <BarChart
+                      data={stats.journalMonthlyStats}
+                      margin={{ top: 10, right: 10, left: -25, bottom: 0 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray='3 3'
+                        stroke='#f1f5f9'
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey='month'
+                        stroke='#64748b'
+                        fontSize={10}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <YAxis
+                        stroke='#64748b'
+                        fontSize={10}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#ffffff',
+                          borderColor: '#e2e8f0',
+                          borderRadius: '12px',
+                          fontSize: '12px',
+                          boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)',
+                        }}
+                      />
+                      <Legend
+                        wrapperStyle={{ fontSize: '10px', paddingTop: '8px' }}
+                      />
+                      <Bar
+                        dataKey='Pertemuan'
+                        fill='#047857'
+                        radius={[4, 4, 0, 0]}
+                        name='Sesi Pertemuan'
+                      />
+                      <Bar
+                        dataKey='Sakit'
+                        fill='#b45309'
+                        radius={[4, 4, 0, 0]}
+                        name='Sakit (S)'
+                      />
+                      <Bar
+                        dataKey='Izin'
+                        fill='#1d4ed8'
+                        radius={[4, 4, 0, 0]}
+                        name='Izin (I)'
+                      />
+                      <Bar
+                        dataKey='Alpha'
+                        fill='#be123c'
+                        radius={[4, 4, 0, 0]}
+                        name='Alpha (A)'
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Notifications Alert Center */}
+            {isNilaiEnabled && (
+              <div
+                className={`flex flex-col ${showJournalChart ? 'md:col-span-1' : 'md:col-span-3'}`}
+              >
+                {stats.lowGradeNotifications.length > 0 ? (
+                  <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs flex-1 flex flex-col overflow-hidden py-0 gap-0'>
+                    <CardHeader className='flex flex-row items-start gap-3 p-4 sm:p-5 border-b border-slate-100'>
+                      <div className='p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 shrink-0 mt-0.5'>
+                        <AlertCircle className='h-4.5 w-4.5' />
+                      </div>
+                      <div className='min-w-0 flex-1'>
+                        <CardTitle className='text-sm sm:text-base font-bold text-slate-900 leading-snug'>
+                          Notifikasi Evaluasi Akademik
+                        </CardTitle>
+                        <CardDescription className='text-xs text-slate-500 mt-0.5'>
+                          Siswa dengan nilai di bawah KKM (&lt; {kkm})
+                        </CardDescription>
+                      </div>
+                    </CardHeader>
+                    <CardContent className='p-4 sm:p-5 flex-1 flex flex-col justify-between'>
+                      <div className='divide-y divide-slate-100'>
+                        {stats.lowGradeNotifications.map((notif) => (
+                          <div
+                            key={notif.gradeId}
+                            className='flex items-center justify-between py-2.5 first:pt-0 last:pb-0 gap-3 group'
+                          >
+                            <div className='min-w-0 flex-1'>
+                              <span className='text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition-colors duration-150 block truncate'>
+                                {notif.studentName}
+                              </span>
+                              <span className='text-[11px] text-slate-500 font-medium block truncate mt-0.5'>
+                                {notif.subject} ({notif.category}) • Kelas {notif.className}
+                              </span>
+                            </div>
+                            <span className='text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full shrink-0 tabular-nums'>
+                              Skor: {notif.score}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <Link href='/nilai' className='mt-4 pt-3 border-t border-slate-100 block'>
+                        <Button
+                          variant='outline'
+                          size='sm'
+                          className='w-full text-xs font-semibold rounded-xl border-slate-200 hover:bg-slate-50 gap-1.5 h-8.5 cursor-pointer'
+                        >
+                          <span>Lihat Semua Nilai</span>
+                          <ArrowRight className='h-3.5 w-3.5 text-slate-400' />
+                        </Button>
+                      </Link>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card className='bg-gradient-to-br from-emerald-50/90 via-teal-50/40 to-white border-emerald-200/80 rounded-2xl shadow-xs flex-1 flex flex-col justify-center p-5'>
+                    <div className='flex flex-col items-center text-center gap-3'>
+                      <div className='p-3 rounded-2xl bg-emerald-100/80 border border-emerald-200/80 text-emerald-700'>
+                        <CheckCircle2 className='h-6 w-6' />
+                      </div>
+                      <div>
+                        <h3 className='text-sm sm:text-base font-extrabold text-slate-900'>
+                          Seluruh Siswa Lulus KKM (≥ {kkm})
+                        </h3>
+                        <p className='text-xs text-slate-500 mt-1 leading-relaxed'>
+                          Tidak ada siswa dengan nilai di bawah standar saat ini. Seluruh pencapaian akademis dalam kondisi baik.
+                        </p>
+                      </div>
+                      <span className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100/80 text-emerald-800 text-xs font-bold border border-emerald-200/80 shadow-2xs'>
+                        <CheckCircle2 className='h-3.5 w-3.5 text-emerald-600' />
+                        Evaluasi Aman
+                      </span>
+                    </div>
+                  </Card>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

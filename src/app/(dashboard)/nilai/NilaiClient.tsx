@@ -19,6 +19,10 @@ import {
   Upload,
   RotateCcw,
   ImageIcon,
+  Search,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { triggerPrint } from '@/lib/printUtils';
 import { Button } from '@/components/ui/button';
@@ -219,6 +223,9 @@ export default function NilaiClient({
 
   // Local list states
   const [localGrades, setLocalGrades] = useState<GradeRow[]>([]);
+  const [search, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [newSubjectName, setNewSubjectName] = useState('');
   const [addSubjectOpen, setAddSubjectOpen] = useState(false);
   const [isAddingSubject, setIsAddingSubject] = useState(false);
@@ -712,6 +719,34 @@ export default function NilaiClient({
         ).toFixed(1)
       : '-';
 
+  // Filter & Pagination (Input Mode)
+  const filteredGrades = localGrades.filter((row) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      row.name.toLowerCase().includes(q) ||
+      row.nis.toLowerCase().includes(q) ||
+      row.className.toLowerCase().includes(q)
+    );
+  });
+
+  const totalItems = filteredGrades.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const paginatedGrades = filteredGrades.slice(startIndex, endIndex);
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+  };
+
   return (
     <div className='space-y-6 animate-fade-in'>
       {/* Top Header */}
@@ -847,263 +882,291 @@ export default function NilaiClient({
         </button>
       </div>
 
-      {/* Filter Card for Subject & Category (Input Mode) */}
+      {/* MODE 1: UNIFIED FILTER + TABLE + PAGINATION CARD */}
       {activeViewTab === 'data' && (
-        <div className='flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs print:hidden'>
-          <div className='flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 w-full'>
-            {/* Subject Dropdown with Edit and Delete Action Buttons */}
-            <div className='flex items-center gap-1.5 w-full sm:max-w-md sm:flex-1'>
-              <div className='flex-1'>
-                <Select
-                  value={selectedSubject}
-                  onValueChange={(val) => val && setSelectedSubject(val)}
+        <Card className='bg-white border-slate-200/80 rounded-2xl overflow-hidden shadow-xs py-0 gap-0'>
+          {/* Top Toolbar: Compact Search & Subject/Category Filters */}
+          <div className='p-4 border-b border-slate-100 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between print:hidden'>
+            {/* Left: Compact Search Input */}
+            <div className='relative w-full sm:w-64 md:w-72 shrink-0'>
+              <Search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400' />
+              <Input
+                placeholder='Cari nama atau NIS siswa...'
+                value={search}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                className='pl-10 pr-8 bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 rounded-xl h-9 text-xs'
+              />
+              {search && (
+                <button
+                  type='button'
+                  onClick={() => handleSearchChange('')}
+                  aria-label='Hapus pencarian'
+                  className='absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer'
                 >
-                  <SelectTrigger className='bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 w-full font-medium'>
-                    <SelectValue placeholder='Pilih Mata Pelajaran' />
+                  <X className='h-3.5 w-3.5' />
+                </button>
+              )}
+            </div>
+
+            {/* Right: Compact Subject & Category Controls */}
+            <div className='flex flex-wrap items-center justify-end gap-2 xl:ml-auto'>
+              {/* Subject Dropdown with Edit and Delete Action Buttons */}
+              <div className='flex items-center gap-1.5 w-full sm:w-auto'>
+                <div className='flex-1 sm:w-48'>
+                  <Select
+                    value={selectedSubject}
+                    onValueChange={(val) => {
+                      if (val) {
+                        setSelectedSubject(val);
+                        setCurrentPage(1);
+                      }
+                    }}
+                  >
+                    <SelectTrigger className='bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-9 w-full font-medium text-xs'>
+                      <SelectValue placeholder='Pilih Mata Pelajaran' />
+                    </SelectTrigger>
+                    <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl'>
+                      {subjects.map((subj) => (
+                        <SelectItem key={subj} value={subj}>
+                          {subj}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Edit Subject Button */}
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  onClick={openEditSubjectDialog}
+                  disabled={!selectedSubject}
+                  title={`Ubah nama mata pelajaran "${selectedSubject}"`}
+                  className='h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 text-slate-600 transition-colors cursor-pointer'
+                >
+                  <Pencil className='h-3.5 w-3.5' />
+                  <span className='sr-only'>Edit Mata Pelajaran</span>
+                </Button>
+
+                {/* Delete Subject Button */}
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  onClick={() => setDeleteSubjectOpen(true)}
+                  disabled={!selectedSubject || subjects.length <= 1}
+                  title={
+                    subjects.length <= 1
+                      ? 'Minimal harus ada 1 mata pelajaran'
+                      : `Hapus mata pelajaran "${selectedSubject}"`
+                  }
+                  className='h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-600 transition-colors cursor-pointer disabled:opacity-40'
+                >
+                  <Trash2 className='h-3.5 w-3.5' />
+                  <span className='sr-only'>Hapus Mata Pelajaran</span>
+                </Button>
+              </div>
+
+              {/* Edit Subject Dialog */}
+              <Dialog open={editSubjectOpen} onOpenChange={setEditSubjectOpen}>
+                <DialogContent className='bg-white border border-slate-200 text-slate-900 rounded-2xl max-w-sm p-5 sm:p-6 shadow-2xl'>
+                  <form onSubmit={handleRenameSubject}>
+                    <DialogHeader>
+                      <DialogTitle className='text-lg font-bold text-slate-900 flex items-center gap-2'>
+                        <Pencil className='h-4 w-4 text-emerald-600' />
+                        Ubah Nama Mapel
+                      </DialogTitle>
+                      <DialogDescription className='text-xs text-slate-500'>
+                        Ubah nama mata pelajaran &quot;{selectedSubject}&quot;.
+                        Seluruh nilai siswa yang sudah tersimpan akan otomatis
+                        disinkronkan.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className='space-y-4 py-4'>
+                      <div className='space-y-1.5'>
+                        <Label
+                          htmlFor='edit-subj-name'
+                          className='text-slate-700 text-sm font-semibold'
+                        >
+                          Nama Mata Pelajaran
+                        </Label>
+                        <Input
+                          id='edit-subj-name'
+                          required
+                          value={editSubjectName}
+                          onChange={(e) => setEditSubjectName(e.target.value)}
+                          className='bg-slate-50 border-slate-200 focus:border-emerald-500 text-slate-900 rounded-xl'
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter className='gap-2 sm:gap-0'>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        onClick={() => setEditSubjectOpen(false)}
+                        className='text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 rounded-xl'
+                      >
+                        Batal
+                      </Button>
+                      <Button
+                        type='submit'
+                        disabled={isRenamingSubject || !editSubjectName.trim()}
+                        className='bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl px-4 shadow-xs'
+                      >
+                        {isRenamingSubject ? (
+                          <Loader2 className='h-4 w-4 animate-spin' />
+                        ) : (
+                          'Simpan Perubahan'
+                        )}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
+
+              {/* Delete Subject Confirmation Dialog */}
+              <Dialog
+                open={deleteSubjectOpen}
+                onOpenChange={setDeleteSubjectOpen}
+              >
+                <DialogContent className='bg-white border border-slate-200 text-slate-900 rounded-2xl max-w-md p-5 sm:p-6 shadow-2xl'>
+                  <DialogHeader>
+                    <div className='w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mb-2'>
+                      <AlertTriangle className='h-5 w-5' />
+                    </div>
+                    <DialogTitle className='text-lg font-bold text-slate-900'>
+                      Hapus Mata Pelajaran?
+                    </DialogTitle>
+                    <div className='text-xs text-slate-500 space-y-2 pt-1'>
+                      <p>
+                        Apakah Anda yakin ingin menghapus mata pelajaran{' '}
+                        <strong className='text-slate-800 font-semibold'>
+                          &quot;{selectedSubject}&quot;
+                        </strong>
+                        ?
+                      </p>
+                      <p className='text-rose-600 font-medium bg-rose-50 border border-rose-100 rounded-xl p-3'>
+                        Peringatan: Seluruh riwayat nilai siswa (Tugas, UH, UTS,
+                        UAS) pada mata pelajaran ini akan dihapus secara
+                        permanen dari basis data.
+                      </p>
+                    </div>
+                  </DialogHeader>
+                  <DialogFooter className='gap-2 sm:gap-0 pt-3'>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      onClick={() => setDeleteSubjectOpen(false)}
+                      disabled={isDeletingSubject}
+                      className='text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 rounded-xl'
+                    >
+                      Batal
+                    </Button>
+                    <Button
+                      type='button'
+                      onClick={handleDeleteSubject}
+                      disabled={isDeletingSubject}
+                      className='bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl px-4 shadow-xs gap-1.5 cursor-pointer'
+                    >
+                      {isDeletingSubject ? (
+                        <Loader2 className='h-4 w-4 animate-spin' />
+                      ) : (
+                        <Trash2 className='h-4 w-4' />
+                      )}
+                      Hapus Mata Pelajaran
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {/* Add Subject Dialog */}
+              <Dialog open={addSubjectOpen} onOpenChange={setAddSubjectOpen}>
+                <DialogTrigger className='border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl h-9 px-3 gap-1.5 flex items-center justify-center cursor-pointer font-semibold text-xs shrink-0'>
+                  <Plus className='h-3.5 w-3.5 text-emerald-600' />
+                  Mapel Baru
+                </DialogTrigger>
+                <DialogContent className='bg-white border border-slate-200 text-slate-900 rounded-2xl max-w-sm p-5 sm:p-6 shadow-2xl'>
+                  <form onSubmit={handleAddSubject}>
+                    <DialogHeader>
+                      <DialogTitle className='text-lg font-bold text-slate-900'>
+                        Tambah Mata Pelajaran
+                      </DialogTitle>
+                      <DialogDescription className='text-xs text-slate-500'>
+                        Buat subjek/mapel baru yang belum ada di daftar
+                        bimbingan kelas Anda.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className='space-y-4 py-4'>
+                      <div className='space-y-1.5'>
+                        <Label
+                          htmlFor='subj-name'
+                          className='text-slate-700 text-sm font-semibold'
+                        >
+                          Nama Mata Pelajaran
+                        </Label>
+                        <Input
+                          id='subj-name'
+                          required
+                          placeholder='Contoh: Fisika, Sejarah, Agama'
+                          value={newSubjectName}
+                          onChange={(e) => setNewSubjectName(e.target.value)}
+                          className='bg-slate-50 border-slate-200 focus:border-emerald-500 text-slate-900 rounded-xl'
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter className='gap-2 sm:gap-0'>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        onClick={() => setAddSubjectOpen(false)}
+                        className='text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 rounded-xl'
+                      >
+                        Batal
+                      </Button>
+                      <Button
+                        type='submit'
+                        disabled={isAddingSubject || !newSubjectName.trim()}
+                        className='bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl px-4 shadow-xs'
+                      >
+                        {isAddingSubject ? (
+                          <Loader2 className='h-4 w-4 animate-spin' />
+                        ) : (
+                          'Tambah'
+                        )}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
+
+              {/* Test Category Dropdown */}
+              <div className='shrink-0'>
+                <Select
+                  value={selectedCategory}
+                  onValueChange={(val) => {
+                    if (val) {
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      setSelectedCategory(val as any);
+                      setCurrentPage(1);
+                    }
+                  }}
+                >
+                  <SelectTrigger className='bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-9 px-3 text-xs font-medium w-fit'>
+                    <SelectValue placeholder='Pilih Kategori' />
                   </SelectTrigger>
-                  <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl'>
-                    {subjects.map((subj) => (
-                      <SelectItem key={subj} value={subj}>
-                        {subj}
-                      </SelectItem>
-                    ))}
+                  <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl min-w-[200px] shadow-xl'>
+                    <SelectItem value='Tugas'>Tugas</SelectItem>
+                    <SelectItem value='UH'>UH (Ulangan Harian)</SelectItem>
+                    <SelectItem value='UTS'>UTS (Tengah Semester)</SelectItem>
+                    <SelectItem value='UAS'>UAS (Akhir Semester)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-
-              {/* Edit Subject Button */}
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon'
-                onClick={openEditSubjectDialog}
-                disabled={!selectedSubject}
-                title={`Ubah nama mata pelajaran "${selectedSubject}"`}
-                className='h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 text-slate-600 transition-colors cursor-pointer'
-              >
-                <Pencil className='h-4 w-4' />
-                <span className='sr-only'>Edit Mata Pelajaran</span>
-              </Button>
-
-              {/* Delete Subject Button */}
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon'
-                onClick={() => setDeleteSubjectOpen(true)}
-                disabled={!selectedSubject || subjects.length <= 1}
-                title={
-                  subjects.length <= 1
-                    ? 'Minimal harus ada 1 mata pelajaran'
-                    : `Hapus mata pelajaran "${selectedSubject}"`
-                }
-                className='h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-600 transition-colors cursor-pointer disabled:opacity-40'
-              >
-                <Trash2 className='h-4 w-4' />
-                <span className='sr-only'>Hapus Mata Pelajaran</span>
-              </Button>
-            </div>
-
-            {/* Edit Subject Dialog */}
-            <Dialog open={editSubjectOpen} onOpenChange={setEditSubjectOpen}>
-              <DialogContent className='bg-white border border-slate-200 text-slate-900 rounded-2xl max-w-sm p-5 sm:p-6 shadow-2xl'>
-                <form onSubmit={handleRenameSubject}>
-                  <DialogHeader>
-                    <DialogTitle className='text-lg font-bold text-slate-900 flex items-center gap-2'>
-                      <Pencil className='h-4 w-4 text-emerald-600' />
-                      Ubah Nama Mapel
-                    </DialogTitle>
-                    <DialogDescription className='text-xs text-slate-500'>
-                      Ubah nama mata pelajaran &quot;{selectedSubject}&quot;.
-                      Seluruh nilai siswa yang sudah tersimpan akan otomatis
-                      disinkronkan.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className='space-y-4 py-4'>
-                    <div className='space-y-1.5'>
-                      <Label
-                        htmlFor='edit-subj-name'
-                        className='text-slate-700 text-sm font-semibold'
-                      >
-                        Nama Mata Pelajaran
-                      </Label>
-                      <Input
-                        id='edit-subj-name'
-                        required
-                        value={editSubjectName}
-                        onChange={(e) => setEditSubjectName(e.target.value)}
-                        className='bg-slate-50 border-slate-200 focus:border-emerald-500 text-slate-900 rounded-xl'
-                      />
-                    </div>
-                  </div>
-                  <DialogFooter className='gap-2 sm:gap-0'>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      onClick={() => setEditSubjectOpen(false)}
-                      className='text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 rounded-xl'
-                    >
-                      Batal
-                    </Button>
-                    <Button
-                      type='submit'
-                      disabled={isRenamingSubject || !editSubjectName.trim()}
-                      className='bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl px-4 shadow-xs'
-                    >
-                      {isRenamingSubject ? (
-                        <Loader2 className='h-4 w-4 animate-spin' />
-                      ) : (
-                        'Simpan Perubahan'
-                      )}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
-
-            {/* Delete Subject Confirmation Dialog */}
-            <Dialog
-              open={deleteSubjectOpen}
-              onOpenChange={setDeleteSubjectOpen}
-            >
-              <DialogContent className='bg-white border border-slate-200 text-slate-900 rounded-2xl max-w-md p-5 sm:p-6 shadow-2xl'>
-                <DialogHeader>
-                  <div className='w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mb-2'>
-                    <AlertTriangle className='h-5 w-5' />
-                  </div>
-                  <DialogTitle className='text-lg font-bold text-slate-900'>
-                    Hapus Mata Pelajaran?
-                  </DialogTitle>
-                  <div className='text-xs text-slate-500 space-y-2 pt-1'>
-                    <p>
-                      Apakah Anda yakin ingin menghapus mata pelajaran{' '}
-                      <strong className='text-slate-800 font-semibold'>
-                        &quot;{selectedSubject}&quot;
-                      </strong>
-                      ?
-                    </p>
-                    <p className='text-rose-600 font-medium bg-rose-50 border border-rose-100 rounded-xl p-3'>
-                      Peringatan: Seluruh riwayat nilai siswa (Tugas, UH, UTS,
-                      UAS) pada mata pelajaran ini akan dihapus secara permanen
-                      dari basis data.
-                    </p>
-                  </div>
-                </DialogHeader>
-                <DialogFooter className='gap-2 sm:gap-0 pt-3'>
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    onClick={() => setDeleteSubjectOpen(false)}
-                    disabled={isDeletingSubject}
-                    className='text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 rounded-xl'
-                  >
-                    Batal
-                  </Button>
-                  <Button
-                    type='button'
-                    onClick={handleDeleteSubject}
-                    disabled={isDeletingSubject}
-                    className='bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl px-4 shadow-xs gap-1.5 cursor-pointer'
-                  >
-                    {isDeletingSubject ? (
-                      <Loader2 className='h-4 w-4 animate-spin' />
-                    ) : (
-                      <Trash2 className='h-4 w-4' />
-                    )}
-                    Hapus Mata Pelajaran
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-
-            {/* Add Subject Dialog */}
-            <Dialog open={addSubjectOpen} onOpenChange={setAddSubjectOpen}>
-              <DialogTrigger className='border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl h-10 px-4 gap-2 flex items-center justify-center cursor-pointer font-medium text-xs sm:text-sm w-full sm:w-auto shrink-0'>
-                <Plus className='h-4 w-4 text-emerald-600' />
-                Mata Pelajaran Baru
-              </DialogTrigger>
-              <DialogContent className='bg-white border border-slate-200 text-slate-900 rounded-2xl max-w-sm p-5 sm:p-6 shadow-2xl'>
-                <form onSubmit={handleAddSubject}>
-                  <DialogHeader>
-                    <DialogTitle className='text-lg font-bold text-slate-900'>
-                      Tambah Mata Pelajaran
-                    </DialogTitle>
-                    <DialogDescription className='text-xs text-slate-500'>
-                      Buat subjek/mapel baru yang belum ada di daftar bimbingan
-                      kelas Anda.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className='space-y-4 py-4'>
-                    <div className='space-y-1.5'>
-                      <Label
-                        htmlFor='subj-name'
-                        className='text-slate-700 text-sm font-semibold'
-                      >
-                        Nama Mata Pelajaran
-                      </Label>
-                      <Input
-                        id='subj-name'
-                        required
-                        placeholder='Contoh: Fisika, Sejarah, Agama'
-                        value={newSubjectName}
-                        onChange={(e) => setNewSubjectName(e.target.value)}
-                        className='bg-slate-50 border-slate-200 focus:border-emerald-500 text-slate-900 rounded-xl'
-                      />
-                    </div>
-                  </div>
-                  <DialogFooter className='gap-2 sm:gap-0'>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      onClick={() => setAddSubjectOpen(false)}
-                      className='text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 rounded-xl'
-                    >
-                      Batal
-                    </Button>
-                    <Button
-                      type='submit'
-                      disabled={isAddingSubject || !newSubjectName.trim()}
-                      className='bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl px-4 shadow-xs'
-                    >
-                      {isAddingSubject ? (
-                        <Loader2 className='h-4 w-4 animate-spin' />
-                      ) : (
-                        'Tambah'
-                      )}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
-
-            <span className='hidden sm:inline text-slate-300'>|</span>
-
-            {/* Test Category Dropdown */}
-            <div className='w-full sm:w-56 shrink-0'>
-              <Select
-                value={selectedCategory}
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                onValueChange={(val) => val && setSelectedCategory(val as any)}
-              >
-                <SelectTrigger className='bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 px-3.5'>
-                  <SelectValue placeholder='Pilih Kategori' />
-                </SelectTrigger>
-                <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl min-w-[220px] shadow-xl'>
-                  <SelectItem value='Tugas'>Tugas</SelectItem>
-                  <SelectItem value='UH'>UH (Ulangan Harian)</SelectItem>
-                  <SelectItem value='UTS'>UTS (Tengah Semester)</SelectItem>
-                  <SelectItem value='UAS'>UAS (Akhir Semester)</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* MODE 1: DATA NILAI INPUT TABLE */}
-      {activeViewTab === 'data' && (
-        <Card className='bg-white border-slate-200/80 rounded-2xl overflow-hidden shadow-xs'>
-          <CardContent className='p-0'>
+          <CardContent className='p-0 overflow-x-auto'>
             {isLoading ? (
               <div className='flex flex-col items-center justify-center py-20 text-slate-500 text-sm'>
                 <Loader2 className='h-8 w-8 animate-spin text-emerald-600 mb-3' />
@@ -1114,74 +1177,185 @@ export default function NilaiClient({
                 Gagal memuat data nilai. Periksa koneksi server.
               </div>
             ) : localGrades.length > 0 ? (
-              <Table>
-                <TableHeader className='bg-slate-50/80 border-b border-slate-200'>
-                  <TableRow className='border-b border-slate-200 hover:bg-transparent'>
-                    <TableHead className='w-12 text-center text-slate-700 font-bold'>
-                      No
-                    </TableHead>
-                    <TableHead className='w-32 text-slate-700 font-bold'>
-                      NIS
-                    </TableHead>
-                    <TableHead className='text-slate-700 font-bold'>
-                      Nama Lengkap
-                    </TableHead>
-                    <TableHead className='w-32 text-slate-700 font-bold'>
-                      Kelas
-                    </TableHead>
-                    <TableHead className='w-48 text-center text-slate-700 font-bold'>
-                      Nilai (0 - 100)
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {localGrades.map((row, index) => (
-                    <TableRow
-                      key={row.studentId}
-                      className='border-b border-slate-100 hover:bg-slate-50/80 text-slate-700 transition-colors'
-                    >
-                      <TableCell className='text-center font-medium'>
-                        {index + 1}
-                      </TableCell>
-                      <TableCell className='font-mono font-medium'>
-                        {row.nis}
-                      </TableCell>
-                      <TableCell className='font-bold text-slate-900'>
-                        {row.name}
-                      </TableCell>
-                      <TableCell className='font-medium'>
-                        {row.className}
-                      </TableCell>
-                      <TableCell>
-                        <div className='flex justify-center'>
-                          <div className='relative w-28'>
-                            <Input
-                              type='number'
-                              placeholder='Kosong'
-                              min={0}
-                              max={100}
-                              value={row.score}
-                              onChange={(e) =>
-                                handleScoreChange(row.studentId, e.target.value)
-                              }
-                              className={`text-center font-bold rounded-xl focus:ring-1 focus:ring-emerald-500 h-9 pr-2 ${
-                                row.score !== '' && row.score < kkm
-                                  ? 'border-rose-300 text-rose-700 bg-rose-50 focus:border-rose-500'
-                                  : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-emerald-500'
-                              }`}
-                            />
-                            {row.score !== '' && row.score < kkm && (
-                              <span className='absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-extrabold text-rose-600 uppercase tracking-wider'>
-                                &lt; KKM
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </TableCell>
+              <>
+                <Table>
+                  <TableHeader className='bg-slate-50/80 border-b border-slate-200'>
+                    <TableRow className='border-b border-slate-200 hover:bg-transparent text-xs font-bold text-slate-700'>
+                      <TableHead className='w-12 text-center text-slate-700 font-bold'>
+                        No
+                      </TableHead>
+                      <TableHead className='w-32 text-slate-700 font-bold'>
+                        NIS
+                      </TableHead>
+                      <TableHead className='text-slate-700 font-bold'>
+                        Nama Lengkap
+                      </TableHead>
+                      <TableHead className='w-32 text-slate-700 font-bold'>
+                        Kelas
+                      </TableHead>
+                      <TableHead className='w-48 text-center text-slate-700 font-bold'>
+                        Nilai (0 - 100)
+                      </TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedGrades.length > 0 ? (
+                      paginatedGrades.map((row, index) => (
+                        <TableRow
+                          key={row.studentId}
+                          className='border-b border-slate-100 hover:bg-slate-50/80 text-slate-700 transition-colors text-xs'
+                        >
+                          <TableCell className='text-center font-medium text-slate-500'>
+                            {startIndex + index + 1}
+                          </TableCell>
+                          <TableCell className='font-mono font-medium'>
+                            {row.nis}
+                          </TableCell>
+                          <TableCell className='font-bold text-slate-900'>
+                            {row.name}
+                          </TableCell>
+                          <TableCell className='font-medium'>
+                            {row.className}
+                          </TableCell>
+                          <TableCell>
+                            <div className='flex justify-center'>
+                              <div className='relative w-28'>
+                                <Input
+                                  type='number'
+                                  placeholder='Kosong'
+                                  min={0}
+                                  max={100}
+                                  value={row.score}
+                                  onChange={(e) =>
+                                    handleScoreChange(
+                                      row.studentId,
+                                      e.target.value,
+                                    )
+                                  }
+                                  className={`text-center font-bold rounded-xl focus:ring-1 focus:ring-emerald-500 h-9 pr-2 ${
+                                    row.score !== '' && row.score < kkm
+                                      ? 'border-rose-300 text-rose-700 bg-rose-50 focus:border-rose-500'
+                                      : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-emerald-500'
+                                  }`}
+                                />
+                                {row.score !== '' && row.score < kkm && (
+                                  <span className='absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-extrabold text-rose-600 uppercase tracking-wider'>
+                                    &lt; KKM
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell
+                          colSpan={5}
+                          className='text-center py-12 text-slate-500 text-xs'
+                        >
+                          <p className='font-semibold text-slate-700'>
+                            Siswa dengan kata kunci &quot;{search}&quot; tidak
+                            ditemukan.
+                          </p>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={() => handleSearchChange('')}
+                            className='mt-3 rounded-xl text-xs border-slate-200 cursor-pointer'
+                          >
+                            Reset Pencarian
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+
+                {/* Pagination Footer */}
+                {totalItems > 0 && (
+                  <div className='flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/40 text-xs text-slate-600'>
+                    <div className='flex items-center gap-3'>
+                      <span>
+                        Menampilkan{' '}
+                        <strong className='text-slate-900 font-bold'>
+                          {startIndex + 1}–{endIndex}
+                        </strong>{' '}
+                        dari{' '}
+                        <strong className='text-slate-900 font-bold'>
+                          {totalItems}
+                        </strong>{' '}
+                        siswa
+                      </span>
+                      <div className='flex items-center gap-1.5 border-l border-slate-200 pl-3'>
+                        <span className='text-slate-500'>Tampilkan:</span>
+                        <select
+                          value={pageSize}
+                          onChange={(e) =>
+                            handlePageSizeChange(Number(e.target.value))
+                          }
+                          aria-label='Jumlah data per halaman'
+                          className='bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer'
+                        >
+                          <option value={10}>10</option>
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className='flex items-center gap-1'>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() =>
+                          setCurrentPage((p) => Math.max(1, p - 1))
+                        }
+                        disabled={safePage <= 1}
+                        className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                      >
+                        <ChevronLeft className='h-3.5 w-3.5' />
+                        <span className='hidden sm:inline'>Sebelumnya</span>
+                      </Button>
+
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                        (page) => (
+                          <Button
+                            key={page}
+                            type='button'
+                            variant={page === safePage ? 'default' : 'outline'}
+                            size='sm'
+                            onClick={() => setCurrentPage(page)}
+                            className={`h-8 w-8 p-0 rounded-lg text-xs font-bold cursor-pointer ${
+                              page === safePage
+                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs'
+                                : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {page}
+                          </Button>
+                        ),
+                      )}
+
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() =>
+                          setCurrentPage((p) => Math.min(totalPages, p + 1))
+                        }
+                        disabled={safePage >= totalPages}
+                        className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                      >
+                        <span className='hidden sm:inline'>Berikutnya</span>
+                        <ChevronRight className='h-3.5 w-3.5' />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
             ) : (
               <div className='flex flex-col items-center justify-center py-12 sm:py-16 px-4 text-center text-slate-500 max-w-md mx-auto space-y-3'>
                 <div className='h-14 w-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0 shadow-xs'>

@@ -24,7 +24,6 @@ import {
   Users,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   CalendarCheck2,
-  GraduationCap,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   Sparkles,
   ArrowRight,
@@ -61,9 +60,7 @@ export default function KelasClient() {
   });
 
   // Query Class Statistics
-  const { data: classStats = {}, isLoading: isStatsLoading } = useQuery<
-    Record<string, ClassStatItem>
-  >({
+  const { data: classStats = {} } = useQuery<Record<string, ClassStatItem>>({
     queryKey: ['classesStatistics'],
     queryFn: () => getClassesStatistics(),
   });
@@ -97,33 +94,6 @@ export default function KelasClient() {
 
   const activeClass =
     profile?.activeClass || profile?.className || classesList[0] || '5A';
-
-  // Overall Statistics Calculation
-  const totalAllStudents = React.useMemo(() => {
-    return Object.values(classStats).reduce(
-      (acc, curr) => acc + (curr.totalStudents || 0),
-      0,
-    );
-  }, [classStats]);
-
-  const totalMaleStudents = React.useMemo(() => {
-    return Object.values(classStats).reduce(
-      (acc, curr) => acc + (curr.maleStudents || 0),
-      0,
-    );
-  }, [classStats]);
-
-  const totalFemaleStudents = React.useMemo(() => {
-    return Object.values(classStats).reduce(
-      (acc, curr) => acc + (curr.femaleStudents || 0),
-      0,
-    );
-  }, [classStats]);
-
-  const avgStudentsPerClass = React.useMemo(() => {
-    if (classesList.length === 0) return 0;
-    return Math.round(totalAllStudents / classesList.length);
-  }, [totalAllStudents, classesList]);
 
   // Handler: Tambah Kelas Baru (Modal)
   const handleAddClass = async (e: React.FormEvent) => {
@@ -286,105 +256,16 @@ export default function KelasClient() {
   return (
     <div className='space-y-6 animate-fade-in'>
       {/* Header Bar */}
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs'>
+      <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between print:hidden'>
         <div>
-          <div className='flex items-center gap-2.5'>
-            <div>
-              <h2 className='text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900'>
-                Daftar Kelas Diampu
-              </h2>
-              <p className='text-slate-500 text-xs sm:text-sm mt-0.5'>
-                Kelola seluruh rombongan belajar (multi-kelas), pantau demografi
-                siswa, dan beralih konteks data kelas.
-              </p>
-            </div>
-          </div>
+          <h2 className='text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900'>
+            Daftar Kelas Diampu
+          </h2>
+          <p className='text-slate-600 text-xs sm:text-sm mt-1'>
+            Kelola seluruh rombongan belajar (multi-kelas), pantau demografi
+            siswa, dan beralih konteks data kelas.
+          </p>
         </div>
-      </div>
-
-      {/* Top Overview Metric Cards */}
-      <div className='grid grid-cols-2 md:grid-cols-4 gap-4'>
-        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs p-4'>
-          <div className='flex items-center justify-between'>
-            <span className='text-xs font-semibold text-slate-500'>
-              Total Kelas
-            </span>
-            <div className='p-2 rounded-xl bg-blue-50 text-blue-600'>
-              <School className='h-4 w-4' />
-            </div>
-          </div>
-          <div className='mt-2'>
-            <div className='text-2xl font-extrabold text-slate-900'>
-              {classesList.length}
-            </div>
-            <p className='text-[11px] text-slate-500 mt-0.5'>
-              Rombongan belajar aktif
-            </p>
-          </div>
-        </Card>
-
-        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs p-4'>
-          <div className='flex items-center justify-between'>
-            <span className='text-xs font-semibold text-slate-500'>
-              Kelas Aktif Saat Ini
-            </span>
-            <div className='p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100'>
-              <CheckCircle2 className='h-4 w-4' />
-            </div>
-          </div>
-          <div className='mt-2'>
-            <div className='text-2xl font-extrabold text-slate-900'>
-              Kelas {activeClass}
-            </div>
-            <p className='text-[11px] text-slate-500 mt-0.5'>
-              Kelas aktif saat ini
-            </p>
-          </div>
-        </Card>
-
-        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs p-4'>
-          <div className='flex items-center justify-between'>
-            <span className='text-xs font-semibold text-slate-500'>
-              Total Siswa
-            </span>
-            <div className='p-2 rounded-xl bg-violet-50 text-violet-600'>
-              <Users className='h-4 w-4' />
-            </div>
-          </div>
-          <div className='mt-2'>
-            <div className='text-2xl font-extrabold text-slate-900'>
-              {isStatsLoading ? '...' : totalAllStudents}
-            </div>
-            <p className='text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5'>
-              <span className='text-blue-600 font-semibold'>
-                L: {totalMaleStudents}
-              </span>
-              <span>•</span>
-              <span className='text-rose-600 font-semibold'>
-                P: {totalFemaleStudents}
-              </span>
-            </p>
-          </div>
-        </Card>
-
-        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs p-4'>
-          <div className='flex items-center justify-between'>
-            <span className='text-xs font-semibold text-slate-500'>
-              Rata-rata / Kelas
-            </span>
-            <div className='p-2 rounded-xl bg-amber-50 text-amber-600'>
-              <GraduationCap className='h-4 w-4' />
-            </div>
-          </div>
-          <div className='mt-2'>
-            <div className='text-2xl font-extrabold text-slate-900'>
-              {isStatsLoading ? '...' : `${avgStudentsPerClass} Siswa`}
-            </div>
-            <p className='text-[11px] text-slate-500 mt-0.5'>
-              Distribusi beban siswa
-            </p>
-          </div>
-        </Card>
       </div>
 
       {/* Main Section: Full Width Rich Class Cards Grid */}

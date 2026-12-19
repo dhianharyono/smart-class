@@ -19,6 +19,10 @@ import {
   Upload,
   RotateCcw,
   Image as ImageIcon,
+  Search,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { triggerPrint } from '@/lib/printUtils';
 import { Button } from '@/components/ui/button';
@@ -141,6 +145,9 @@ export default function AbsensiClient({
   const weekRange = getWeekRange(selectedDate);
 
   const [localRecords, setLocalRecords] = useState<StudentAttendanceRow[]>([]);
+  const [search, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [isPending, startTransition] = useTransition();
 
   // Dynamic Header & Document Settings Modal State
@@ -710,6 +717,34 @@ export default function AbsensiClient({
     { hadir: 0, sakit: 0, izin: 0, alfa: 0 },
   );
 
+  // Filter & Pagination (Input Mode)
+  const filteredRecords = localRecords.filter((row) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      row.name.toLowerCase().includes(q) ||
+      row.nis.toLowerCase().includes(q) ||
+      row.className.toLowerCase().includes(q)
+    );
+  });
+
+  const totalItems = filteredRecords.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const paginatedRecords = filteredRecords.slice(startIndex, endIndex);
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+  };
+
   return (
     <div className='space-y-6 animate-fade-in'>
       {/* Top Bar Header */}
@@ -779,18 +814,37 @@ export default function AbsensiClient({
         </button>
       </div>
 
-      {/* Controls Card: Date Picker & Summary Counters (INPUT MODE ONLY) */}
+      {/* MODE 1: UNIFIED FILTER + TABLE + PAGINATION CARD */}
       {viewMode === 'input' && (
-        <Card className='bg-white border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-xs print:hidden'>
-          <div className='flex flex-col gap-4 md:flex-row md:items-center md:justify-between'>
-            {/* Left: Date Selector */}
-            <div className='flex flex-wrap items-center gap-3'>
-              <span className='text-xs font-semibold text-slate-500'>
-                Pilih Tanggal:
-              </span>
+        <Card className='bg-white border-slate-200/80 rounded-2xl overflow-hidden shadow-xs py-0 gap-0'>
+          {/* Top Toolbar: Compact Search, Date Picker, Quick Action & Real-time Counters */}
+          <div className='p-4 border-b border-slate-100 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between print:hidden'>
+            <div className='flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5'>
+              {/* Compact Search Input */}
+              <div className='relative w-full sm:w-64'>
+                <Search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400' />
+                <Input
+                  placeholder='Cari nama atau NIS siswa...'
+                  value={search}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  className='pl-10 pr-8 bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 rounded-xl h-9 text-xs'
+                />
+                {search && (
+                  <button
+                    type='button'
+                    onClick={() => handleSearchChange('')}
+                    aria-label='Hapus pencarian'
+                    className='absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer'
+                  >
+                    <X className='h-3.5 w-3.5' />
+                  </button>
+                )}
+              </div>
+
+              {/* Date Selector */}
               <Popover>
-                <PopoverTrigger className='justify-start text-left font-medium border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-900 rounded-xl h-10 gap-2 flex items-center px-3.5 cursor-pointer text-xs sm:text-sm'>
-                  <CalendarIcon className='h-4 w-4 text-emerald-600' />
+                <PopoverTrigger className='justify-start text-left font-medium border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-900 rounded-xl h-9 gap-2 flex items-center px-3 cursor-pointer text-xs'>
+                  <CalendarIcon className='h-3.5 w-3.5 text-emerald-600 shrink-0' />
                   {selectedDate ? (
                     format(selectedDate, 'EEEE, dd MMMM yyyy', { locale: id })
                   ) : (
@@ -801,7 +855,12 @@ export default function AbsensiClient({
                   <Calendar
                     mode='single'
                     selected={selectedDate}
-                    onSelect={(date) => date && setSelectedDate(date)}
+                    onSelect={(date) => {
+                      if (date) {
+                        setSelectedDate(date);
+                        setCurrentPage(1);
+                      }
+                    }}
                     className='bg-white text-slate-900 rounded-xl'
                   />
                 </PopoverContent>
@@ -811,7 +870,7 @@ export default function AbsensiClient({
                 variant='outline'
                 size='sm'
                 onClick={handleMarkAllHadir}
-                className='border-slate-200 bg-white hover:bg-slate-100 text-emerald-700 text-xs font-semibold rounded-xl h-10 px-3.5 gap-1.5 cursor-pointer'
+                className='border-slate-200 bg-white hover:bg-slate-100 text-emerald-700 text-xs font-semibold rounded-xl h-9 px-3 gap-1.5 cursor-pointer'
               >
                 <Check className='h-3.5 w-3.5' />
                 Tandai Semua Hadir
@@ -819,7 +878,7 @@ export default function AbsensiClient({
             </div>
 
             {/* Right: Real-time Attendance Counters */}
-            <div className='flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs font-bold flex-wrap'>
+            <div className='flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold flex-wrap self-start xl:self-auto'>
               <span className='text-emerald-700'>Hadir: {counts.hadir}</span>
               <span className='text-slate-300'>|</span>
               <span className='text-blue-700'>Sakit: {counts.sakit}</span>
@@ -829,12 +888,7 @@ export default function AbsensiClient({
               <span className='text-rose-700'>Alfa: {counts.alfa}</span>
             </div>
           </div>
-        </Card>
-      )}
 
-      {/* MODE 1: DATA ABSENSI INPUT & REKAP TABEL */}
-      {viewMode === 'input' && (
-        <Card className='bg-white border-slate-200/80 rounded-2xl overflow-hidden shadow-xs'>
           <CardContent className='p-0 overflow-x-auto'>
             {isDailyLoading ? (
               <div className='flex flex-col items-center justify-center py-20 text-slate-500 text-sm'>
@@ -846,97 +900,205 @@ export default function AbsensiClient({
                 Gagal memuat data absensi. Periksa koneksi server.
               </div>
             ) : localRecords.length > 0 ? (
-              <Table>
-                <TableHeader className='bg-slate-50/80 border-b border-slate-200'>
-                  <TableRow className='border-b border-slate-200 hover:bg-transparent'>
-                    <TableHead className='w-12 text-center text-slate-700 font-bold'>
-                      No
-                    </TableHead>
-                    <TableHead className='w-32 text-slate-700 font-bold'>
-                      NIS
-                    </TableHead>
-                    <TableHead className='min-w-[180px] text-slate-700 font-bold'>
-                      Nama Lengkap
-                    </TableHead>
-                    <TableHead className='w-24 text-slate-700 font-bold'>
-                      Kelas
-                    </TableHead>
-                    <TableHead className='w-16 text-center text-slate-700 font-bold'>
-                      L/P
-                    </TableHead>
-                    <TableHead className='w-72 text-center text-slate-700 font-bold'>
-                      Status Kehadiran
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {localRecords.map((row, index) => (
-                    <TableRow
-                      key={row.studentId}
-                      className='border-b border-slate-100 hover:bg-slate-50/80 text-slate-700 transition-colors'
-                    >
-                      <TableCell className='text-center font-medium'>
-                        {index + 1}
-                      </TableCell>
-                      <TableCell className='font-mono font-medium'>
-                        {row.nis}
-                      </TableCell>
-                      <TableCell className='font-bold text-slate-900'>
-                        {row.name}
-                      </TableCell>
-                      <TableCell className='font-medium'>
-                        {row.className}
-                      </TableCell>
-                      <TableCell className='text-center font-medium'>
-                        {row.gender || '-'}
-                      </TableCell>
-                      <TableCell>
-                        <div className='flex items-center justify-center gap-1.5'>
-                          {(
-                            [
-                              'Hadir',
-                              'Sakit',
-                              'Izin',
-                              'Alfa',
-                            ] as AttendanceStatus[]
-                          ).map((st) => {
-                            const isSelected = row.status === st;
-                            let activeClass = '';
-                            if (isSelected) {
-                              if (st === 'Hadir')
-                                activeClass =
-                                  'bg-emerald-600 text-white shadow-xs';
-                              else if (st === 'Sakit')
-                                activeClass =
-                                  'bg-blue-600 text-white shadow-xs';
-                              else if (st === 'Izin')
-                                activeClass =
-                                  'bg-amber-600 text-white shadow-xs';
-                              else if (st === 'Alfa')
-                                activeClass =
-                                  'bg-rose-600 text-white shadow-xs';
-                            } else {
-                              activeClass =
-                                'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900';
-                            }
-                            return (
-                              <button
-                                key={st}
-                                onClick={() =>
-                                  handleStatusChange(row.studentId, st)
-                                }
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeClass}`}
-                              >
-                                {st}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </TableCell>
+              <>
+                <Table>
+                  <TableHeader className='bg-slate-50/80 border-b border-slate-200'>
+                    <TableRow className='border-b border-slate-200 hover:bg-transparent text-xs font-bold text-slate-700'>
+                      <TableHead className='w-12 text-center text-slate-700 font-bold'>
+                        No
+                      </TableHead>
+                      <TableHead className='w-32 text-slate-700 font-bold'>
+                        NIS
+                      </TableHead>
+                      <TableHead className='min-w-[180px] text-slate-700 font-bold'>
+                        Nama Lengkap
+                      </TableHead>
+                      <TableHead className='w-24 text-slate-700 font-bold'>
+                        Kelas
+                      </TableHead>
+                      <TableHead className='w-16 text-center text-slate-700 font-bold'>
+                        L/P
+                      </TableHead>
+                      <TableHead className='w-72 text-center text-slate-700 font-bold'>
+                        Status Kehadiran
+                      </TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedRecords.length > 0 ? (
+                      paginatedRecords.map((row, index) => (
+                        <TableRow
+                          key={row.studentId}
+                          className='border-b border-slate-100 hover:bg-slate-50/80 text-slate-700 transition-colors text-xs'
+                        >
+                          <TableCell className='text-center font-medium text-slate-500'>
+                            {startIndex + index + 1}
+                          </TableCell>
+                          <TableCell className='font-mono font-medium'>
+                            {row.nis}
+                          </TableCell>
+                          <TableCell className='font-bold text-slate-900'>
+                            {row.name}
+                          </TableCell>
+                          <TableCell className='font-medium'>
+                            {row.className}
+                          </TableCell>
+                          <TableCell className='text-center font-medium'>
+                            {row.gender || '-'}
+                          </TableCell>
+                          <TableCell>
+                            <div className='flex items-center justify-center gap-1.5'>
+                              {(
+                                [
+                                  'Hadir',
+                                  'Sakit',
+                                  'Izin',
+                                  'Alfa',
+                                ] as AttendanceStatus[]
+                              ).map((st) => {
+                                const isSelected = row.status === st;
+                                let activeClass = '';
+                                if (isSelected) {
+                                  if (st === 'Hadir')
+                                    activeClass =
+                                      'bg-emerald-600 text-white shadow-xs';
+                                  else if (st === 'Sakit')
+                                    activeClass =
+                                      'bg-blue-600 text-white shadow-xs';
+                                  else if (st === 'Izin')
+                                    activeClass =
+                                      'bg-amber-600 text-white shadow-xs';
+                                  else if (st === 'Alfa')
+                                    activeClass =
+                                      'bg-rose-600 text-white shadow-xs';
+                                } else {
+                                  activeClass =
+                                    'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900';
+                                }
+                                return (
+                                  <button
+                                    key={st}
+                                    onClick={() =>
+                                      handleStatusChange(row.studentId, st)
+                                    }
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeClass}`}
+                                  >
+                                    {st}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell
+                          colSpan={6}
+                          className='text-center py-12 text-slate-500 text-xs'
+                        >
+                          <p className='font-semibold text-slate-700'>
+                            Siswa dengan kata kunci &quot;{search}&quot; tidak
+                            ditemukan.
+                          </p>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={() => handleSearchChange('')}
+                            className='mt-3 rounded-xl text-xs border-slate-200 cursor-pointer'
+                          >
+                            Reset Pencarian
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+
+                {/* Pagination Footer */}
+                {totalItems > 0 && (
+                  <div className='flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/40 text-xs text-slate-600'>
+                    <div className='flex items-center gap-3'>
+                      <span>
+                        Menampilkan{' '}
+                        <strong className='text-slate-900 font-bold'>
+                          {startIndex + 1}–{endIndex}
+                        </strong>{' '}
+                        dari{' '}
+                        <strong className='text-slate-900 font-bold'>
+                          {totalItems}
+                        </strong>{' '}
+                        siswa
+                      </span>
+                      <div className='flex items-center gap-1.5 border-l border-slate-200 pl-3'>
+                        <span className='text-slate-500'>Tampilkan:</span>
+                        <select
+                          value={pageSize}
+                          onChange={(e) =>
+                            handlePageSizeChange(Number(e.target.value))
+                          }
+                          aria-label='Jumlah data per halaman'
+                          className='bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer'
+                        >
+                          <option value={10}>10</option>
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className='flex items-center gap-1'>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() =>
+                          setCurrentPage((p) => Math.max(1, p - 1))
+                        }
+                        disabled={safePage <= 1}
+                        className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                      >
+                        <ChevronLeft className='h-3.5 w-3.5' />
+                        <span className='hidden sm:inline'>Sebelumnya</span>
+                      </Button>
+
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                        (page) => (
+                          <Button
+                            key={page}
+                            type='button'
+                            variant={page === safePage ? 'default' : 'outline'}
+                            size='sm'
+                            onClick={() => setCurrentPage(page)}
+                            className={`h-8 w-8 p-0 rounded-lg text-xs font-bold cursor-pointer ${
+                              page === safePage
+                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs'
+                                : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {page}
+                          </Button>
+                        ),
+                      )}
+
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() =>
+                          setCurrentPage((p) => Math.min(totalPages, p + 1))
+                        }
+                        disabled={safePage >= totalPages}
+                        className='h-8 px-2.5 rounded-lg border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold gap-1 cursor-pointer disabled:opacity-40'
+                      >
+                        <span className='hidden sm:inline'>Berikutnya</span>
+                        <ChevronRight className='h-3.5 w-3.5' />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
             ) : (
               <div className='flex flex-col items-center justify-center py-12 sm:py-16 px-4 text-center text-slate-500 max-w-md mx-auto space-y-3'>
                 <div className='h-14 w-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0 shadow-xs'>
@@ -1546,7 +1708,7 @@ export default function AbsensiClient({
                     <select
                       value={selectedMonth}
                       onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                      className='w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 h-10 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer'
+                      className='w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 h-10 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-400 cursor-pointer'
                     >
                       {MONTH_NAMES.map((m, idx) => (
                         <option key={m} value={idx + 1}>
@@ -1558,7 +1720,7 @@ export default function AbsensiClient({
                     <select
                       value={selectedYear}
                       onChange={(e) => setSelectedYear(Number(e.target.value))}
-                      className='w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 h-10 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer'
+                      className='w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 h-10 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-400 cursor-pointer'
                     >
                       {YEARS.map((y) => (
                         <option key={y} value={y}>
@@ -1573,7 +1735,7 @@ export default function AbsensiClient({
                   <select
                     value={selectedYear}
                     onChange={(e) => setSelectedYear(Number(e.target.value))}
-                    className='w-full bg-slate-50 border border-slate-200 rounded-xl px-3 h-10 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer'
+                    className='w-full bg-slate-50 border border-slate-200 rounded-xl px-3 h-10 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-400 cursor-pointer'
                   >
                     {YEARS.map((y) => (
                       <option key={y} value={y}>

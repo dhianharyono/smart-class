@@ -7,8 +7,6 @@ import {
   CalendarClock,
   Clock,
   Plus,
-  BookOpen,
-  School,
   CheckCircle2,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   AlertCircle,
@@ -483,15 +481,6 @@ export default function JadwalMengajarClient() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentDayName = (dayNames[currentDayIndex] as any) || 'Senin';
 
-  // Metrics Calculation
-  const totalHours = teachingSlots.length; // 1 slot = 1 JP (Jam Pelajaran)
-  const isTargetMet = totalHours >= 24;
-  const uniqueTaughtClasses = Array.from(
-    new Set(teachingSlots.map((s) => s.className)),
-  );
-  const uniqueTaughtSubjects = Array.from(
-    new Set(teachingSlots.map((s) => s.subject)),
-  );
   const todaySlots = teachingSlots
     .filter((s) => s.day === currentDayName)
     .sort((a, b) => a.period - b.period);
@@ -499,22 +488,15 @@ export default function JadwalMengajarClient() {
   return (
     <div className='space-y-6 animate-fade-in'>
       {/* HEADER SECTION */}
-      <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200/80 p-5 rounded-2xl shadow-xs print:hidden'>
-        <div className='flex items-center gap-3.5'>
-          <div>
-            <div className='flex items-center gap-2 flex-wrap'>
-              <h1 className='text-lg sm:text-xl font-black text-slate-900 tracking-tight'>
-                Jadwal Mengajar Guru
-              </h1>
-              <span className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200'>
-                {profile?.schoolName || 'Tatap Muka Mingguan'}
-              </span>
-            </div>
-            <p className='text-xs text-slate-500 mt-0.5'>
-              Kelola agenda jam mengajar pribadi guru, pemetaan kelas tatap
-              muka, dan monitoring beban jam mengajar (JJM).
-            </p>
-          </div>
+      <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between print:hidden'>
+        <div>
+          <h2 className='text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900'>
+            Jadwal Mengajar Guru
+          </h2>
+          <p className='text-slate-600 text-xs sm:text-sm mt-1'>
+            Kelola agenda jam mengajar pribadi guru, pemetaan kelas tatap muka,
+            dan monitoring beban jam mengajar (JJM).
+          </p>
         </div>
 
         <div className='flex flex-wrap items-center gap-2 shrink-0'>
@@ -527,113 +509,6 @@ export default function JadwalMengajarClient() {
             <span>Tambah Jadwal</span>
           </Button>
         </div>
-      </div>
-
-      {/* METRICS & WORKLOAD MONITORING CARDS */}
-      <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden'>
-        {/* Metric 1: Total JP */}
-        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden'>
-          <CardContent className='p-4 flex items-center gap-3.5'>
-            <div className='p-3 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0'>
-              <Clock className='h-5 w-5' />
-            </div>
-            <div className='min-w-0 flex-1'>
-              <div className='flex items-center justify-between'>
-                <p className='text-xs font-bold text-slate-500 uppercase tracking-wider'>
-                  Beban Mengajar
-                </p>
-                <span
-                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1.5 ${
-                    isTargetMet
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-rose-50 text-rose-700 border-rose-200'
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isTargetMet ? 'bg-emerald-500' : 'bg-rose-500'
-                    }`}
-                  />
-                  {isTargetMet ? 'Sertifikasi Terpenuhi' : 'Kurang dari 24 JP'}
-                </span>
-              </div>
-              <div className='flex items-baseline gap-1.5 mt-1'>
-                <span className='text-2xl font-black text-slate-900'>
-                  {totalHours}
-                </span>
-                <span className='text-xs font-semibold text-slate-500'>
-                  JP / Minggu
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Metric 2: Jam Hari Ini */}
-        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden'>
-          <CardContent className='p-4 flex items-center gap-3.5'>
-            <div className='p-3 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 shrink-0'>
-              <Calendar className='h-5 w-5' />
-            </div>
-            <div className='min-w-0 flex-1'>
-              <p className='text-xs font-bold text-slate-500 uppercase tracking-wider'>
-                Jadwal Hari Ini ({currentDayName})
-              </p>
-              <div className='flex items-baseline gap-1.5 mt-1'>
-                <span className='text-2xl font-black text-slate-900'>
-                  {todaySlots.length}
-                </span>
-                <span className='text-xs font-semibold text-slate-500'>
-                  Jam Pelajaran
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Metric 3: Kelas Diampu */}
-        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden'>
-          <CardContent className='p-4 flex items-center gap-3.5'>
-            <div className='p-3 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 shrink-0'>
-              <School className='h-5 w-5' />
-            </div>
-            <div className='min-w-0 flex-1'>
-              <p className='text-xs font-bold text-slate-500 uppercase tracking-wider'>
-                Distribusi Kelas
-              </p>
-              <div className='flex items-baseline gap-1.5 mt-1'>
-                <span className='text-2xl font-black text-slate-900'>
-                  {uniqueTaughtClasses.length}
-                </span>
-                <span className='text-xs font-semibold text-slate-500'>
-                  Kelas Mengajar
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Metric 4: Mata Pelajaran */}
-        <Card className='bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden'>
-          <CardContent className='p-4 flex items-center gap-3.5'>
-            <div className='p-3 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 shrink-0'>
-              <BookOpen className='h-5 w-5' />
-            </div>
-            <div className='min-w-0 flex-1'>
-              <p className='text-xs font-bold text-slate-500 uppercase tracking-wider'>
-                Mata Pelajaran
-              </p>
-              <div className='flex items-baseline gap-1.5 mt-1'>
-                <span className='text-2xl font-black text-slate-900'>
-                  {uniqueTaughtSubjects.length}
-                </span>
-                <span className='text-xs font-semibold text-slate-500'>
-                  Mata Pelajaran
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       {/* VIEW TABS NAVIGATION */}
@@ -956,7 +831,7 @@ export default function JadwalMengajarClient() {
 
       {/* MODAL ADD / EDIT TEACHING SLOT */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className='bg-white border-slate-200 text-slate-900 rounded-2xl max-w-md p-6 shadow-2xl'>
+        <DialogContent className='bg-white border-slate-200 text-slate-900 rounded-2xl sm:max-w-lg p-6 shadow-2xl'>
           <form onSubmit={handleFormSubmit}>
             <DialogHeader>
               <DialogTitle className='text-base font-bold text-slate-900 flex items-center gap-2'>
@@ -975,7 +850,7 @@ export default function JadwalMengajarClient() {
 
             <div className='space-y-4 py-4'>
               {/* Hari & Jam Ke- */}
-              <div className='grid grid-cols-2 gap-3'>
+              <div className='grid grid-cols-1 sm:grid-cols-2 gap-3.5'>
                 <div className='space-y-1.5'>
                   <Label className='text-slate-700 font-bold text-xs'>
                     Hari
@@ -988,7 +863,7 @@ export default function JadwalMengajarClient() {
                         setFormData((prev) => ({ ...prev, day: val as any }));
                     }}
                   >
-                    <SelectTrigger className='bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 text-xs'>
+                    <SelectTrigger className='w-full bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 px-3 text-xs font-medium'>
                       <SelectValue placeholder='Pilih Hari' />
                     </SelectTrigger>
                     <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl'>
@@ -1009,8 +884,10 @@ export default function JadwalMengajarClient() {
                     value={String(formData.period)}
                     onValueChange={handlePeriodChange}
                   >
-                    <SelectTrigger className='bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 text-xs'>
-                      <SelectValue placeholder='Jam Ke-' />
+                    <SelectTrigger className='w-full bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 px-3 text-xs font-medium'>
+                      <SelectValue placeholder='Jam Ke-'>
+                        {`Jam ke-${formData.period} (${PERIOD_TIMES[formData.period]?.start || formData.startTime} - ${PERIOD_TIMES[formData.period]?.end || formData.endTime})`}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl'>
                       {[1, 2, 3, 4, 5, 6, 7, 8].map((p) => (
@@ -1025,7 +902,7 @@ export default function JadwalMengajarClient() {
               </div>
 
               {/* Kelas & Mata Pelajaran */}
-              <div className='grid grid-cols-2 gap-3'>
+              <div className='grid grid-cols-1 sm:grid-cols-2 gap-3.5'>
                 <div className='space-y-1.5'>
                   <Label className='text-slate-700 font-bold text-xs'>
                     Kelas Mengajar
@@ -1037,13 +914,17 @@ export default function JadwalMengajarClient() {
                         setFormData((prev) => ({ ...prev, className: val }));
                     }}
                   >
-                    <SelectTrigger className='bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 text-xs'>
-                      <SelectValue placeholder='Pilih Kelas' />
+                    <SelectTrigger className='w-full bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 px-3 text-xs font-medium'>
+                      <SelectValue placeholder='Pilih Kelas'>
+                        {formData.className
+                          ? `Kelas ${formData.className}`
+                          : 'Pilih Kelas'}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl'>
                       {teacherClasses.map((c) => (
                         <SelectItem key={c} value={c}>
-                          {c}
+                          Kelas {c}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1061,7 +942,7 @@ export default function JadwalMengajarClient() {
                         setFormData((prev) => ({ ...prev, subject: val }));
                     }}
                   >
-                    <SelectTrigger className='bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 text-xs'>
+                    <SelectTrigger className='w-full bg-slate-50 border-slate-200 text-slate-900 rounded-xl h-10 px-3 text-xs font-medium'>
                       <SelectValue placeholder='Pilih Mapel' />
                     </SelectTrigger>
                     <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl'>

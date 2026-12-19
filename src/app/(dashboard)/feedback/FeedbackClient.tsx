@@ -26,14 +26,21 @@ import {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   Send,
   Eye,
-  Inbox,
   HelpCircle,
   Bug,
   Lightbulb,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Card,
   CardContent,
@@ -186,12 +193,6 @@ export default function FeedbackClient() {
     return matchesSearch && matchesCategory && matchesStatus;
   });
 
-  // Stats calculation
-  const totalCount = feedbacks.length;
-  const pendingCount = feedbacks.filter((f) => f.status === 'Pending').length;
-  const diprosesCount = feedbacks.filter((f) => f.status === 'Diproses').length;
-  const selesaiCount = feedbacks.filter((f) => f.status === 'Selesai').length;
-
   const getCategoryBadge = (cat: string) => {
     switch (cat) {
       case 'Kritik':
@@ -261,120 +262,92 @@ export default function FeedbackClient() {
   };
 
   return (
-    <div className='space-y-6 pb-12'>
+    <div className='space-y-6 pb-12 animate-fade-in'>
       {/* Page Header */}
-      <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs'>
-        <div className='space-y-1'>
-          <h1 className='text-2xl font-extrabold text-slate-900 tracking-tight'>
+      <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between print:hidden'>
+        <div>
+          <h2 className='text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900'>
             Kritik & Saran
-          </h1>
-          <p className='text-sm text-slate-500'>
-            Kirim masukan, kendala, atau saran pengembangan fitur aplikasi Smart Class langsung ke Administrator.
+          </h2>
+          <p className='text-slate-600 text-xs sm:text-sm mt-1'>
+            Kirim masukan, kendala, atau saran pengembangan fitur aplikasi Smart
+            Class langsung ke Administrator.
           </p>
         </div>
 
         <Button
           onClick={() => setIsAddOpen(true)}
-          className='bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold shadow-md shadow-emerald-500/20 rounded-xl flex items-center gap-2 cursor-pointer transition-all duration-200 shrink-0'
+          className='bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl h-10 px-4 gap-2 shadow-xs cursor-pointer shrink-0'
         >
           <Plus className='h-4 w-4' />
-          Kirim Masukan Baru
+          <span>Kirim Masukan Baru</span>
         </Button>
       </div>
 
-      {/* Stats Summary Cards */}
-      <div className='grid grid-cols-2 lg:grid-cols-4 gap-4'>
-        <Card className='rounded-2xl border-slate-200/80 shadow-xs bg-white'>
-          <CardContent className='p-4 flex items-center gap-3.5'>
-            <div className='h-11 w-11 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 shrink-0'>
-              <Inbox className='h-5 w-5' />
-            </div>
-            <div>
-              <p className='text-xs font-medium text-slate-500'>Total Masukan</p>
-              <p className='text-xl font-extrabold text-slate-900'>{totalCount}</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className='rounded-2xl border-slate-200/80 shadow-xs bg-white'>
-          <CardContent className='p-4 flex items-center gap-3.5'>
-            <div className='h-11 w-11 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0 border border-amber-100'>
-              <Clock className='h-5 w-5' />
-            </div>
-            <div>
-              <p className='text-xs font-medium text-slate-500'>Menunggu Tanggapan</p>
-              <p className='text-xl font-extrabold text-amber-600'>{pendingCount}</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className='rounded-2xl border-slate-200/80 shadow-xs bg-white'>
-          <CardContent className='p-4 flex items-center gap-3.5'>
-            <div className='h-11 w-11 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 shrink-0 border border-indigo-100'>
-              <Loader2 className='h-5 w-5' />
-            </div>
-            <div>
-              <p className='text-xs font-medium text-slate-500'>Sedang Diproses</p>
-              <p className='text-xl font-extrabold text-indigo-600'>{diprosesCount}</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className='rounded-2xl border-slate-200/80 shadow-xs bg-white'>
-          <CardContent className='p-4 flex items-center gap-3.5'>
-            <div className='h-11 w-11 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0 border border-emerald-100'>
-              <CheckCircle2 className='h-5 w-5' />
-            </div>
-            <div>
-              <p className='text-xs font-medium text-slate-500'>Selesai</p>
-              <p className='text-xl font-extrabold text-emerald-600'>{selesaiCount}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Filter and Search Bar */}
-      <Card className='rounded-2xl border-slate-200/80 shadow-xs bg-white overflow-hidden'>
-        <CardContent className='p-4 space-y-3 sm:space-y-0 sm:flex sm:items-center sm:gap-4'>
-          {/* Search */}
-          <div className='relative flex-1'>
+      <Card className='rounded-2xl border-slate-200/80 shadow-xs bg-white overflow-hidden py-0 gap-0'>
+        <CardContent className='p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3'>
+          {/* Compact Search */}
+          <div className='relative w-full sm:w-72 md:w-80'>
             <Search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400' />
             <Input
               type='text'
               placeholder='Cari judul atau isi masukan...'
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className='pl-10 h-10 rounded-xl border-slate-200 text-sm focus-visible:ring-emerald-500'
+              className='pl-10 pr-8 h-9 rounded-xl bg-slate-50 border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-300 focus-visible:ring-0'
             />
+            {searchTerm && (
+              <button
+                type='button'
+                onClick={() => setSearchTerm('')}
+                aria-label='Hapus pencarian'
+                className='absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer'
+              >
+                <X className='h-3.5 w-3.5' />
+              </button>
+            )}
           </div>
 
           {/* Filters */}
-          <div className='flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0'>
+          <div className='flex flex-wrap items-center gap-2 sm:justify-end'>
             {/* Category select */}
-            <select
+            <Select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className='h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer'
+              onValueChange={(val) => val && setCategoryFilter(val)}
             >
-              <option value='all'>Semua Kategori</option>
-              <option value='Kritik'>Kritik</option>
-              <option value='Saran'>Saran</option>
-              <option value='Laporan Bug'>Laporan Bug</option>
-              <option value='Pertanyaan'>Pertanyaan</option>
-              <option value='Lainnya'>Lainnya</option>
-            </select>
+              <SelectTrigger className='h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer w-fit'>
+                <SelectValue placeholder='Semua Kategori'>
+                  {categoryFilter === 'all' ? 'Semua Kategori' : categoryFilter}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl'>
+                <SelectItem value='all'>Semua Kategori</SelectItem>
+                <SelectItem value='Kritik'>Kritik</SelectItem>
+                <SelectItem value='Saran'>Saran</SelectItem>
+                <SelectItem value='Laporan Bug'>Laporan Bug</SelectItem>
+                <SelectItem value='Pertanyaan'>Pertanyaan</SelectItem>
+                <SelectItem value='Lainnya'>Lainnya</SelectItem>
+              </SelectContent>
+            </Select>
 
             {/* Status select */}
-            <select
+            <Select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className='h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer'
+              onValueChange={(val) => val && setStatusFilter(val)}
             >
-              <option value='all'>Semua Status</option>
-              <option value='Pending'>Pending</option>
-              <option value='Diproses'>Diproses</option>
-              <option value='Selesai'>Selesai</option>
-            </select>
+              <SelectTrigger className='h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer w-fit'>
+                <SelectValue placeholder='Semua Status'>
+                  {statusFilter === 'all' ? 'Semua Status' : statusFilter}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent className='bg-white border-slate-200 text-slate-900 rounded-xl'>
+                <SelectItem value='all'>Semua Status</SelectItem>
+                <SelectItem value='Pending'>Pending</SelectItem>
+                <SelectItem value='Diproses'>Diproses</SelectItem>
+                <SelectItem value='Selesai'>Selesai</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -540,7 +513,7 @@ export default function FeedbackClient() {
                 value={category}
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 onChange={(e) => setCategory(e.target.value as any)}
-                className='w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer'
+                className='w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-400 cursor-pointer'
               >
                 <option value='Saran'>💡 Saran - Usulan fitur atau perbaikan</option>
                 <option value='Kritik'>⚠️ Kritik - Masukan terhadap alur/tampilan</option>
